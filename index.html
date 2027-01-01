@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<title>Автобан 300</title>
+<meta name="claude:search" content="Гра в браузері: їзда на спортивному мотоциклі німецьким автобаном від першої особи. Гравець газує, гальмує, витискає зчеплення, перемикає передачі та обганяє машини на швидкості до 300 км/год. Похмурі сутінки, темний ліс, руки на кермі, звук двигуна. Motorcycle highway traffic racing game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600;800&family=Sofia+Sans+Condensed:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0c10;--ink:#eceef4;--dim:#a9adba;--key:#1d1f27;--red:#ff3a2c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#stage{position:absolute;inset:0}
+#view{display:block;width:100%;height:100%}
+button{font:600 17px/1.1 "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif;color:var(--ink);background:var(--key);border:0;border-radius:10px;min-height:44px;padding:10px 16px;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.num{font-family:"Sofia Sans Extra Condensed","Arial Narrow",Arial,sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+#hud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(16px + env(safe-area-inset-left));right:calc(16px + env(safe-area-inset-right));display:none;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 1px 6px #000a}
+.riding #hud{display:flex}
+#speed{display:flex;align-items:baseline;gap:8px}
+#speed span{white-space:nowrap}
+#kmh{font-size:68px;line-height:.85;min-width:1.35em;text-align:right}
+#gear{font-size:40px;line-height:1}
+#bar{height:6px;width:190px;margin-top:9px;background:#0008;border-radius:3px;overflow:hidden}
+#rpm{height:100%;background:var(--ink);transform-origin:0 50%}#rpm.hot{background:var(--red)}
+#stat{text-align:right;line-height:1.3}
+#tools{display:flex;gap:8px;justify-content:flex-end}#pause,#camera,#visor{pointer-events:auto;background:#1d1f27b8}
+.tuning #hud,.tuning #pads{display:none!important}
+#cam{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;padding:16px calc(18px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));background:#101116f2;border-radius:16px 16px 0 0}
+#cam h2{margin:0 0 8px;font-size:26px;line-height:1}
+#views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}#views button{padding:8px 4px;font-size:15px}
+#views [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctl{display:grid;grid-template-columns:82px minmax(0,1fr) 54px;align-items:center;gap:10px}.ctl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;touch-action:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#3a3d49}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#3a3d49}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:var(--ink);border:0}input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:0}
+input[type=range]:focus-visible{outline:2px solid var(--ink);border-radius:8px}
+#camok{width:100%;margin-top:8px;background:var(--red);color:#fff;min-height:50px;font-size:19px}
+@media(max-width:480px){#views{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:900px) and (min-height:481px){#cam{left:auto;right:16px;bottom:16px;width:370px;border-radius:16px}#views{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:480px){#cam{left:auto;right:0;top:0;width:330px;margin:0;border-radius:0;overflow:auto;padding-top:10px}#cam h2{display:none}#views{grid-template-columns:repeat(2,minmax(0,1fr))}#views button{min-height:38px}input[type=range]{height:38px}.ctl{grid-template-columns:74px minmax(0,1fr) 50px}}
+#say{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:40px;line-height:1;pointer-events:none;opacity:0;text-shadow:0 2px 12px #000}
+#say.pop{animation:pop 1.5s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(1.25)}12%,65%{opacity:1;transform:none}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){@keyframes pop{0%,80%{opacity:1}100%{opacity:0}}}
+#pads{display:none}
+.touch.riding #pads{display:block}
+.pad{position:absolute;touch-action:none;display:grid;place-items:center;background:#1d1f27c4;border-radius:14px;font-weight:600;font-size:18px;box-shadow:inset 0 0 0 1px #ffffff1c}
+.pad.on{background:#eceef4;color:#0b0c10}
+#gas.on{background:var(--red);color:#fff}
+#steer{overflow:hidden}#steer.on{background:#2a2d38;color:var(--ink)}
+#steer svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+#knob{width:32%;height:62%;border-radius:10px;background:#ffffff26}
+/* Телефон вертикально: дорога зверху, пульт знизу */
+@media(orientation:portrait){
+.touch #stage{bottom:calc(272px + env(safe-area-inset-bottom))}
+.touch.riding #pads{position:absolute;left:0;right:0;bottom:0;height:calc(272px + env(safe-area-inset-bottom));background:#101116}
+#steer{left:12px;top:92px;width:calc(50% - 18px);height:164px}
+#clutch{left:12px;top:14px;width:calc(50% - 18px);height:68px}
+#gas{right:12px;top:92px;width:calc(29% - 6px);height:164px}
+#brake{right:calc(29% + 14px);top:92px;width:calc(21% - 14px);height:164px;font-size:16px}
+#dn{right:calc(25% + 9px);top:14px;width:calc(25% - 12px);height:68px}
+#up{right:12px;top:14px;width:calc(25% - 9px);height:68px}
+}
+@media(orientation:landscape){
+.pad{background:#1d1f2740;box-shadow:inset 0 0 0 1.5px #ffffff3d;text-shadow:0 1px 5px #000}#steer.on{background:#1d1f2766}#knob{background:#ffffff1f}
+#steer{left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:min(30vw,250px);height:min(34vh,130px)}
+#clutch{left:calc(14px + env(safe-area-inset-left));bottom:calc(22px + min(34vh,130px) + env(safe-area-inset-bottom));width:min(17vw,140px);height:min(18vh,66px)}
+#gas{right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:min(14vw,110px);height:min(44vh,170px)}
+#brake{right:calc(22px + min(14vw,110px) + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:min(12vw,94px);height:min(28vh,108px)}
+#up,#dn{right:calc(14px + env(safe-area-inset-right));width:min(6.7vw,52px);height:min(16vh,58px);bottom:calc(22px + min(44vh,170px) + env(safe-area-inset-bottom))}
+#dn{right:calc(20px + min(6.7vw,52px) + env(safe-area-inset-right))}
+}
+#up,#dn{font-size:30px}
+#menu{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(20px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));background:linear-gradient(#0b0c1000 20%,#0b0c10d9 62%,#0b0c10)}
+#menu>*{width:100%;max-width:620px}
+h1{margin:auto 0 0;font-size:clamp(52px,14vw,96px);line-height:.9}
+#text{margin:10px 0 14px;color:var(--ink)}
+#keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 14px;margin:0 0 18px;color:var(--dim)}
+#keys b{color:var(--ink);font-weight:600}
+.touch .desk,body:not(.touch) .phone{display:none!important}
+.phone{margin:0 0 16px;color:var(--dim)}
+#row{display:flex;flex-wrap:wrap;gap:10px}
+#go{background:var(--red);color:#fff;font-size:22px;min-height:56px;padding:12px 34px}#go:disabled{background:var(--key);color:var(--dim)}
+#row button:not(#go){min-height:56px}
+#best{margin:14px 0 0;color:var(--dim)}
+@media(max-height:480px){h1{font-size:44px}#keys,.phone{margin-bottom:10px}#text{margin:4px 0 8px}}
+@media(max-width:430px){#kmh{font-size:52px}#gear{font-size:34px}#speed{gap:6px;font-size:15px}#bar{width:150px}#stat{font-size:15px}#tools{gap:6px}#tools button{padding:10px;font-size:15px}#tools{flex-wrap:wrap;max-width:166px}#visor{order:3}}
+</style></head>
+<body>
+<div id="stage"><canvas id="view" aria-label="Вид з мотоцикла на автобан"></canvas>
+<div id="hud"><div><div id="speed"><span id="kmh" class="num">0</span><span>км/год</span><span id="gear" class="num">1</span></div><div id="bar"><div id="rpm"></div></div></div>
+<div id="stat"><div id="tools"><button id="visor"></button><button id="camera">Камера</button><button id="pause">Пауза</button></div><div id="dist"></div><div id="nears"></div></div></div>
+<div id="say" class="num" aria-live="polite"></div></div>
+<div id="pads">
+<div id="clutch" class="pad">Зчеплення</div><div id="steer" class="pad"><svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet"><path d="M26 42 10 60l16 18M174 42l16 18-16 18"/></svg><div id="knob"></div></div>
+<div id="dn" class="pad" role="button" aria-label="Нижча передача">−</div><div id="up" class="pad" role="button" aria-label="Вища передача">+</div>
+<div id="brake" class="pad">Гальмо</div><div id="gas" class="pad">Газ</div></div>
+<div id="cam" hidden><h2 class="num">Камера</h2>
+<div id="views"><button data-view="video">Як на відео</button><button data-view="helmet">З шолома</button><button data-view="tuck">Пригнутись</button><button data-view="wide">Ширше</button></div>
+<label class="ctl">Висота<input type="range" id="c-h"><output id="v-h"></output></label><label class="ctl">Відстань<input type="range" id="c-back"><output id="v-back"></output></label><label class="ctl">Нахил<input type="range" id="c-tilt"><output id="v-tilt"></output></label><label class="ctl">Огляд<input type="range" id="c-fov"><output id="v-fov"></output></label>
+<button id="camok">Готово</button></div>
+<div id="menu"><h1 id="title" class="num">Автобан 300</h1>
+<p id="text">Шість передач, ліс обабіч і машини попереду. Розженіться до 300 км/год і нікого не зачепіть.</p>
+<div id="keys" class="desk"><b>W або ↑</b><span>газ</span><b>S або ↓</b><span>гальмо</span><b>A, D або ← →</b><span>кермо</span><b>Пробіл</b><span>зчеплення</span><b>E, Q</b><span>передача вгору, вниз</span><b>P, M</b><span>пауза, звук</span><b>C, V</b><span>камера, інший вид</span><b>H</b><span>візор шолома</span></div>
+<p class="phone">Лівою кермуйте й витискайте зчеплення, правою газуйте й гальмуйте. Що вище палець на «Газі», то більше газу.</p>
+<div id="row"><button id="go" disabled>Поїхали</button><button id="auto" aria-pressed="false">Передачі: автомат</button><button id="camera2">Камера</button><button id="mute">Звук: увімк.</button></div>
+<p id="best"></p><p id="load">Завантажую гру…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="js/audio.js"></script><script src="js/pbr.js"></script><script src="js/wet.js"></script><script src="js/world.js"></script><script src="js/reflect.js"></script><script src="js/land.js"></script><script src="js/traffic.js"></script><script src="js/light.js"></script><script src="js/particles.js"></script><script src="js/bike.js"></script><script src="js/game.js"></script>
+</body></html>
