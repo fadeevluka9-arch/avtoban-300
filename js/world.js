@@ -25,6 +25,16 @@ const World = (() => {
   }
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
   const tex = (c, rep) => { const t = new T.CanvasTexture(c); t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  // Туман між деревами: чим глибше в ліс і нижче до землі, тим він густіший, і пливе клубами
+  const fogS = { value: 0 };
+  function misty(m, k = 1) {
+    const f = m.onBeforeCompile, key = 'misty' + k + (m.customProgramCacheKey && m.userData.key || ''); m.customProgramCacheKey = () => key;
+    m.onBeforeCompile = s => { f(s); s.uniforms.fogS = fogS;
+      s.vertexShader = 'varying vec3 vMs;\n' + s.vertexShader.replace('float bd =', 'vMs = wp.xyz; float bd =');
+      s.fragmentShader = 'varying vec3 vMs; uniform float fogS;\n' + s.fragmentShader.replace('#include <fog_fragment>', `{ float ax=abs(vMs.x-.8), S=fogS-vMs.z, n=.5+.28*sin(S*.045+ax*.11)+.22*sin(S*.117+vMs.y*.35+ax*.3); float a=smoothstep(10.,32.,ax)*exp(-max(vMs.y,0.)*.085)*(.55+.75*n)*${k.toFixed(2)}; gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.355,.37,.405),clamp(a,0.,.9)); }
+        #include <fog_fragment>`); };
+    return m;
+  }
   const pbr = (maps, o = {}, n = 1) => bent(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .35, ...maps, normalScale: new T.Vector2(n, n), ...o }));
   const R = (a, b) => a + Math.random() * (b - a);
   const loops = [];                                   // групи, що повторюються з власним періодом
@@ -49,10 +59,6 @@ const World = (() => {
     for (const x of [-1.875, 1.875]) g.fillRect(px(x - .09), h * .3, px(x + .09) - px(x - .09), h / 3);
     for (let i = 0; i < 5000; i++) { g.fillStyle = 'rgba(40,42,50,.35)'; g.fillRect(R(0, w), R(0, h), 2, 3); }
   }), true);
-  const grassTex = tex(canvas(512, 512, (g, w, h) => {
-    g.fillStyle = '#33362e'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 15000; i++) { g.fillStyle = `rgba(${R(28, 84) | 0},${R(32, 84) | 0},${R(26, 56) | 0},.4)`; g.fillRect(R(0, w), R(0, h), R(1, 3), R(2, 9)); }
-  }), true);
   function strip(x0, x1, y0, y1, mat, ru) {
     const n = 170, g = new T.PlaneGeometry(1, 1, 1, n), p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) {
@@ -63,7 +69,15 @@ const World = (() => {
   }
   const road = loop(18);
   road.add(strip(X0, X1, 0, 0, Wet.on(pbr({ map: roadTex }, { envMapIntensity: .22 })), 1)); Wet.hide.push(road);
-  const gm = pbr(PBR.get('grass'), { color: 0xf4f6ff, emissive: 0x050607 }, 1.2);
+  // Мокра осіння трава: тисячі стеблинок, опале листя й голі плями землі
+  const turf = canvas(512, 512, (g, w, h) => {
+    g.fillStyle = '#1d1c15'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+    const pal = [[68, 72, 48], [88, 86, 60], [54, 61, 43], [114, 106, 80], [80, 72, 54]];
+    for (let i = 0; i < 9000; i++) { const t = i / 9000, c = pal[Math.random() * 5 | 0], k = .5 + t * .85 * R(.7, 1.2), x = R(0, w), y = R(0, h), a = R(0, 6.28), l = R(7, 20); g.strokeStyle = `rgb(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0})`; g.lineWidth = R(.8, 2); for (const o of [-w, 0, w]) for (const q of [-h, 0, h]) { if (x + o < -24 || x + o > w + 24 || y + q < -24 || y + q > h + 24) continue; g.beginPath(); g.moveTo(x + o, y + q); g.quadraticCurveTo(x + o + Math.cos(a) * l * .6, y + q + Math.sin(a) * l * .6, x + o + Math.cos(a + .5) * l, y + q + Math.sin(a + .5) * l); g.stroke(); } }
+    for (let i = 0; i < 260; i++) { const c = [[112, 72, 36], [92, 56, 30], [128, 96, 50]][Math.random() * 3 | 0], k = R(.6, 1.1); g.fillStyle = `rgb(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0})`; g.beginPath(); g.ellipse(R(8, w - 8), R(8, h - 8), R(3, 6), R(2, 3.5), R(0, 3), 0, 7); g.fill(); }
+  });
+  const turfT = tex(turf, true), turfN = PBR.fromCanvas(turf, 5, a => .92 - .25 * a); for (const t of [turfT, turfN.normalMap, turfN.roughnessMap]) t.repeat.set(2.4, 2.9);
+  const gm = misty(pbr({ map: turfT, ...turfN }, { color: 0xffffff, emissive: 0x0a0b08, vertexColors: true }, 1.1), .8);
 
   // ---- Відбійники
   const steel = pbr(PBR.get('zinc'), { metalness: .55, envMapIntensity: .9, side: T.DoubleSide });
@@ -110,15 +124,16 @@ const World = (() => {
   bridge.userData.s = 1900; scene.add(bridge);
 
   // ---- Похмуре небо, далекі пагорби
-  const skyTex = tex(canvas(1024, 512, (g, w, h) => {
-    const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#b2b3ba'); l.addColorStop(.5, '#d8d8dc'); l.addColorStop(.82, '#bcbec6'); l.addColorStop(1, '#6c6f79');
-    g.fillStyle = l; g.fillRect(0, 0, w, h);
-    // Важка хмарність великими м'якими плямами: темна ліворуч угорі, світлий просвіт над дорогою
-    for (let i = 0; i < 300; i++) {
-      const big = i < 90, y = Math.pow(Math.random(), .8) * h * .93, x = R(0, w), r = (big ? R(90, 190) : R(22, 80)) * (1.25 - y / h), dark = Math.random() < .58, a = big ? R(.08, .22) : R(.05, .14);
-      for (const o of [-w, 0, w]) { const q = g.createRadialGradient(x + o, y, 0, x + o, y, r), c = dark ? '92,95,108' : '246,245,246'; q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.save(); g.translate(0, y * .35); g.scale(1.35, .65); g.translate(-(x + o) * .259, 0); g.fillStyle = q; g.fillRect(x + o - r, y - r, r * 2, r * 2); g.restore(); }
-    }
-  }));
+  // Хмари об'ємні: густина з перекрученого шуму, світло тягнеться крізь них від просвіту над дорогою, низ важкий і темний
+  const skyTex = (() => {
+    const w = 768, h = 384, D = new Float32Array(w * h), buf = new Uint8Array(w * h * 4), ss = PBR.ss, N = PBR.noise;
+    for (let y = 0; y < h; y++) { const e = y / h, q = 1.5 / (e + .16); for (let x = 0; x < w; x++) {
+      const u = x / w, a = N(u * 6, q * .8, 6, 64, 60), b = N(u * 6 + 3, q * .8, 6, 64, 61); let s = 0, k = .5, m = 9, v = q * .95; for (let o = 0; o < 5; o++) { s += k * N(u * m + a * 1.1, v + b * 1.1, m, 512, 62 + o); k *= .52; m *= 2; v *= 2; } D[y * w + x] = s / .97 ; } }
+    for (let y = 0; y < h; y++) { const e = y / h; for (let x = 0; x < w; x++) {
+      const i = y * w + x, d = D[i], up = D[Math.min(h - 1, y + 5) * w + x], sd = D[y * w + (x + 7) % w], t = ss(.36, .72, d), rim = (d - up) * 1.7 + (d - sd) * .9, c = Math.max(0, Math.min(1, .82 - .29 * t + rim * .55 + .10 * ss(.44, .30, d))), hz = ss(.16, .0, e), g = (c * (1 - .16 * e) * (1 - hz)) + .62 * hz;
+      buf[i * 4] = Math.min(255, g * 250); buf[i * 4 + 1] = Math.min(255, g * 252); buf[i * 4 + 2] = Math.min(255, g * 255 + 7 * t); buf[i * 4 + 3] = 255; } }
+    const t = new T.DataTexture(buf, w, h, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapT = T.MirroredRepeatWrapping; t.needsUpdate = true; return t;
+  })();
   skyTex.wrapS = T.RepeatWrapping; skyTex.repeat.set(2, 5000 / 1500);
   const sky = new T.Mesh(new T.CylinderGeometry(1500, 1500, 5000, 40, 1, true), new T.MeshBasicMaterial({ map: skyTex, side: T.BackSide, fog: false, depthWrite: false }));
   sky.position.y = 2480; sky.renderOrder = -2; scene.add(sky);
@@ -133,7 +148,7 @@ const World = (() => {
 
   const kAt = s => (Math.sin(s / 610) * .6 + Math.sin(s / 370 + 1.3) * .4) / 1650 * Math.min(1, s / 900);
   function update(s, dt) {
-    for (const g of loops) g.position.z = s % g.userData.p;
+    fogS.value = s % 7200; for (const g of loops) g.position.z = s % g.userData.p;
     bend.uK.value = kAt(s); bend.uK1.value = (kAt(s + 40) - kAt(s)) / 40;
     bend.uH.value = Math.sin(s / 830) / 15000 * Math.min(1, s / 600);
     for (const g of signs) { if (g.userData.s < s - 30) g.userData.s += 2560; const d = g.userData.s - s; g.position.z = -d; g.visible = d < 800; }
@@ -150,5 +165,5 @@ const World = (() => {
     for (const [o] of hid) o.visible = false; bend.uK1.value = -k1;
     draw(); loops.forEach((g, i) => g.position.z = z[i]); for (const [o, v] of hid) o.visible = v; bend.uK1.value = k1;
   }
-  return { bend, steel, pbr, rear, grassMat: gm, loop, scene, bent, update, kAt, beam, tex, canvas, RAIL_L, RAIL_R, resetTo: () => { signs.forEach((g, i) => g.userData.s = 420 + i * 640); bridge.userData.s = 1900; } };
+  return { misty, bend, steel, pbr, rear, grassMat: gm, loop, scene, bent, update, kAt, beam, tex, canvas, RAIL_L, RAIL_R, resetTo: () => { signs.forEach((g, i) => g.userData.s = 420 + i * 640); bridge.userData.s = 1900; } };
 })();

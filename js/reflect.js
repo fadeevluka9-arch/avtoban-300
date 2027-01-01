@@ -41,7 +41,7 @@ const Reflect3 = (() => {
     const b = World.bend, off = d => { d = Math.max(0, d); return [(b.uK.value * .5 + b.uK1.value * d / 6) * d * d, b.uH.value * .5 * d * d]; };
     let i = 0; lamps[i].set(S.x, .85, -1.1, 0); kind[i++].set(.07, 1, 1, 0);                 // власна фара (z = 1: у відблисках її не показуємо)
     const near = cars.map(c => [c, c.s - S.s]).filter(q => q[1] > -8 && q[1] < 110).sort((p, q) => p[1] - q[1]).slice(0, 3);
-    for (const [c, d] of near) for (const front of [1, 0]) { const z = d + (front ? 1 : -1) * c.d.l / 2, o = off(z); lamps[i].set(c.x + o[0], .75 + o[1], -z, 0); kind[i++].set(front ? .15 : c.acc < -1.1 ? 2.2 : 1, front, 0, 0); }
+    for (const [c, d] of near) for (const front of [1, 0]) { const z = d + (front ? 1 : -1) * c.d.l / 2, o = off(z); lamps[i].set(c.x + o[0], .75 + o[1], -z, 0); kind[i++].set(front ? .05 : c.acc < -1.1 ? 2.2 : 1, front, 0, 0); }
     for (; i < N; i++) kind[i].set(0, 0, 0, 0);
   }
   on(World.steel, { group: 'rail', coat: .8, rough: .5, bump: .3, f0: .25 });

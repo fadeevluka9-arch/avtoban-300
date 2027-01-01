@@ -64,5 +64,7 @@ const PBR = (() => {
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g;
   }
-  return { get, make, fromCanvas, boxUV, fbm, ss };
+  // Готовий плавний шум у текстурі: у шейдерах один вибір з неї замінює десяток обчислень. Одна клітинка шуму це 4 пікселі
+  const cloud = { value: (() => { const n = 256, b = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = noise(x / 4, y / 4, 64, 64, 90) * 255, k = (y * n + x) * 4; b[k] = v; b[k + 1] = v * .6 + noise(x, y, 256, 256, 91) * 102; b[k + 2] = v; b[k + 3] = 255; } const t = data(n, n, b); t.anisotropy = 1; return t; })() };
+  return { cloud, get, make, fromCanvas, boxUV, fbm, noise, ss };
 })();

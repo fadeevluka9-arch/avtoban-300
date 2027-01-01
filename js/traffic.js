@@ -7,10 +7,18 @@ const Traffic = (() => {
   { const bendIt = paint.onBeforeCompile; paint.onBeforeCompile = s => { bendIt(s); s.vertexShader = 'attribute vec2 rm; varying vec2 vRM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRM = rm;');
     s.fragmentShader = 'varying vec2 vRM;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * vRM.x, .06, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vRM.y;'); }; }
   Reflect3.on(paint, { group: 'paint', coat: 1, rough: .32, bump: .06, f0: .055 });
+  // Дорожній бруд: густий унизу й ззаду, з патьоками від дощу, а на мокрому лаку лежать краплі
+  { const f = paint.onBeforeCompile; paint.onBeforeCompile = s => { f(s); s.uniforms.cloud = PBR.cloud; s.vertexShader = 'varying vec3 vOp,vOn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOp=position; vOn=normal;');
+    s.fragmentShader = `varying vec3 vOp,vOn; float dh(vec2 p){ return fract(sin(dot(p,vec2(41.37,289.1)))*45758.54); } uniform sampler2D cloud; float dn(vec2 p){ return texture2D(cloud,p/64.).r; } float dBead=0.;\n` + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 a=abs(vOn); vec2 q=a.y>a.x&&a.y>a.z?vOp.xz:a.x>a.z?vOp.zy:vOp.xy; float back=smoothstep(.5,.9,vOn.z), n=texture2D(cloud,q*.05+.11).g, run=dn(vec2(q.x*26.,q.y*1.7)), lo=smoothstep(1.05,.18,vOp.y);
+        float g=clamp(lo*(.35+.95*n)+back*(.18+.55*n)*smoothstep(2.9,.5,vOp.y)+smoothstep(.55,.9,run)*(1.-a.y)*.20,0.,.92)*step(.02,vRM.x);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.100,.092,.082)*(.75+.5*n),g*.72); roughnessFactor=mix(roughnessFactor,.95,g*.85); metalnessFactor*=1.-g*.8;
+        float far=length(vViewPosition); if(far<16.){ vec2 c=q*26., i=floor(c), o=fract(c)-.5-(vec2(dh(i+3.),dh(i+8.))-.5)*.5; float R=.10+.20*dh(i+5.), l=length(o)/R; if(dh(i)<.55&&l<1.){ dBead=smoothstep(1.,.7,l)*smoothstep(16.,7.,far)*(1.-g*.6); diffuseColor.rgb*=1.-.28*dBead; dBead*=.25+smoothstep(.55,.1,length(o/R-vec2(-.2,.4))); } } }`)
+      .replace('#include <output_fragment>', 'outgoingLight+=vec3(.20,.21,.23)*dBead;\n#include <output_fragment>'); }; }
   const METAL = new Set([0x8b8d94, 0x70737c, 0x55585f, 0x7f828a, 0x8f939c, 0x5d616a]);
   const lamp = bent(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
   // Скло вікон: віддзеркалює небо (карту неба дає Bike.env) і пропускає погляд у салон
-  const glassM = bent(new T.MeshStandardMaterial({ color: 0x10151c, roughness: .06, metalness: .1, envMapIntensity: 1.5, transparent: true, opacity: .62, side: T.DoubleSide, depthWrite: false }));
+  const glassM = bent(new T.MeshStandardMaterial({ color: 0x10151c, roughness: .06, metalness: .1, envMapIntensity: 1.5, transparent: true, opacity: .46, side: T.DoubleSide, depthWrite: false }));
   const lensR = bent(new T.MeshStandardMaterial({ color: 0xb01008, roughness: .1, envMapIntensity: 1.2, transparent: true, opacity: .38, depthWrite: false, side: T.DoubleSide })), lensW = bent(new T.MeshStandardMaterial({ color: 0xcfd8e6, roughness: .05, envMapIntensity: 1.6, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide }));
   const glowTex = tex(canvas(64, 64, g => { const q = g.createRadialGradient(32, 32, 1, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.2, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }));
   const glow = (c, o) => bent(new T.MeshBasicMaterial({ map: glowTex, color: c, opacity: o, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
@@ -112,7 +120,12 @@ const Traffic = (() => {
     const D1 = 0x15161a, D2 = 0x1f2127; for (const s of [-1, 1]) parts.push([box(.46, .6, .12, s * x, seat, z0), D2], [box(.24, .16, .09, s * x, seat + .4, z0 + .02), D1]);
     if (z1) parts.push([box(x * 2 + .5, .5, .14, 0, seat - .04, z1), D1], ...[-1, 1].map(s => [box(.22, .12, .08, s * x, seat + .27, z1), D1]));
     parts.push([box(x * 2 + .7, .14, .3, 0, seat - .02, z0 - .85), D1], [new T.TorusGeometry(.18, .018, 6, 16).rotateX(-.4).translate(-x, seat + .1, z0 - .55), D1]);
-    const who = s => parts.push([new T.SphereGeometry(.115, 10, 8).scale(.88, 1.15, 1).translate(s * x, seat + .4, z0 - .14), pick([0x4a382c, 0x2a2320, 0x5c5046, 0x1c1a1a])], [new T.SphereGeometry(.22, 10, 8).scale(1, .9, .55).translate(s * x, seat + .1, z0 - .13), pick([0x2b3140, 0x3a2a2a, 0x33363d, 0x474238])]);
+    // Люди в салоні: волосся, обличчя, шия, плечі; у водія руки лежать на кермі
+    const who = s => { const skin = pick([0xa87f68, 0x8f6a54, 0x6a4a3a, 0xb08c78]), hair = pick([0x2a2019, 0x18151a, 0x5a4630, 0x6e6a66, 0x3a2a20]), coat = pick([0x2b3140, 0x5a2a2a, 0x4a5058, 0x5e5646, 0x24382e, 0x70727a]), X = s * x, Z = z0 - .14, tilt = R(-.06, .06);
+      parts.push([new T.SphereGeometry(.098, 12, 9).scale(.86, 1.18, 1).translate(X + tilt, seat + .41, Z), skin], [new T.SphereGeometry(.108, 12, 8, 0, 6.3, 0, 1.75).scale(.92, 1.12, 1.05).rotateX(.45).translate(X + tilt, seat + .43, Z + .012), hair], [new T.CylinderGeometry(.045, .055, .12, 8).translate(X + tilt * .5, seat + .29, Z + .01), skin]);
+      parts.push([new T.SphereGeometry(.23, 12, 9).scale(1, .62, .55).translate(X, seat + .15, Z), coat], [new T.CylinderGeometry(.19, .17, .42, 10).scale(1, 1, .62).translate(X, seat - .05, Z), coat]);
+      for (const k of [-1, 1]) parts.push([new T.SphereGeometry(.018, 6, 5).translate(X + tilt + k * .083, seat + .40, Z), skin]);
+      if (s < 0) for (const k of [-1, 1]) { const a = new T.Vector3(X + k * .20, seat + .13, Z - .02), b = new T.Vector3(X + k * .14, seat + .13, z0 - .54), d = b.clone().sub(a), g = new T.CylinderGeometry(.036, .05, d.length(), 7); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); parts.push([g, coat], [new T.SphereGeometry(.036, 7, 6).translate(b.x, b.y, b.z), skin]); } };
     who(-1); if (busy) who(1);
   }
 

@@ -12,20 +12,26 @@ const Land = (() => {
   }
   const ground = loop(P);
   function terrain(x0, x1, nu) {
-    const nz = 260, L = 1530, pos = [], uv = [], idx = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, x = x0 + (x1 - x0) * u, z = 36 - j / nz * L; pos.push(x, height(x, z), z); uv.push(x / 5, z / 6); }
+    const nz = 260, L = 1530, pos = [], uv = [], idx = [], cl = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, x = x0 + (x1 - x0) * u, z = 36 - j / nz * L; pos.push(x, height(x, z), z); uv.push(x / 5, z / 6); const ax = x > 0 ? x - 9.1 : -x - 6.9, k = 1.15 * (1 - .4 * PBR.ss(5, 14, ax)) * (.80 + .25 * Math.sin(z / P * 6.28318 * 9 + x * .5) * Math.sin(z / P * 6.28318 * 4)), e = PBR.ss(1.1, 0, ax); cl.push(k * (1 - .1 * e), k * (1 - .22 * e), k * (1 - .1 * e)); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new T.Mesh(g, World.grassMat); m.frustumCulled = false; ground.add(m); Wet.hide.push(m);
   }
   terrain(-36, -6.9, 14); terrain(9.1, 40, 14);
-  // темна глибина лісу з нерівним верхом
-  for (const [x, lo, hi] of [[-32, 4, 8], [35, 6, 12]]) {
-    const pos = [], idx = [], n = 510, top = Array.from({ length: 160 }, () => R(lo, hi));
-    for (let i = 0; i <= n; i++) { const z = 36 - i * 3; pos.push(x, -1, z, x, height(x, z) + top[i % 160], z); }
+  // Глибина лісу: ряди стовбурів і гілок, намальовані в кілька планів, дальші тонуть у тумані
+  const depthTex = (lit, dense) => { const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.lineCap = 'round';
+    for (let p = 0; p < 3; p++) { const k = [1.75, 1.25, .9][p] * lit, col = `rgb(${34 * k | 0},${36 * k | 0},${41 * k | 0})`, n = [34, 26, 18][p] * dense; g.strokeStyle = g.fillStyle = col;
+      for (let i = 0; i < n; i++) { const x0 = (i + R(-.4, .4)) / n * w, H = h * R(.62, .96) * (1 - p * .08), br = (x, y, a, l, r, d) => { const X = x + Math.sin(a) * l, Y = y - Math.cos(a) * l; for (const o of [-w, 0, w]) { g.lineWidth = r; g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + o + Math.sin(a) * l * .5 + R(-2, 2), y - Math.cos(a) * l * .5, X + o, Y); g.stroke(); } if (d) for (let q = 0; q < (d > 3 ? 3 : 2); q++) br(X, Y, a + R(-.62, .62), l * R(.6, .82), Math.max(.7, r * .62), d - 1); };
+        br(x0, h + 4, R(-.06, .06), H * .32, R(4, 9), 5); }
+      for (let i = 0; i < 60; i++) { const x = R(0, w), r = R(14, 44); for (const o of [-w, 0, w]) for (let q = 0; q < 14; q++) { g.lineWidth = R(.7, 2); g.beginPath(); g.moveTo(x + o + R(-6, 6), h); g.lineTo(x + o + R(-r, r), h - R(.3, 1) * r * 1.5); g.stroke(); } } g.fillRect(0, h - 26 + p * 6, w, 30); }
+    const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; };
+  for (const [x, hi, lit, dense, k] of [[-27, 8.5, 1, 1, 1], [-34, 12, 1.7, 1, 1], [30, 13, 1, 1, 1], [37, 17, 1.7, 1, 1]]) {
+    const pos = [], uv = [], idx = [], n = 510, W = hi * 2.2, rep = Math.round(P / W);
+    for (let i = 0; i <= n; i++) { const z = 36 - i * 3, y = height(x, z) - .6, t = hi * (.92 + .10 * Math.sin(z / P * 6.28318 * 7 + x)); pos.push(x, y, z, x, y + t, z); uv.push(-z / P * rep, 0, -z / P * rep, 1); }
     for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new T.Mesh(g, bent(new T.MeshBasicMaterial({ color: 0x0d0e12, side: T.DoubleSide }))); m.frustumCulled = false; ground.add(m);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new T.Mesh(g, World.misty(bent(new T.MeshBasicMaterial({ map: depthTex(lit, dense), alphaTest: .35, side: T.DoubleSide })), k)); m.frustumCulled = false; ground.add(m);
   }
 
   // ---- Будівник геометрії: трикутники з готовою світлотінню у кольорі вершин
@@ -72,29 +78,29 @@ const Land = (() => {
     const g = new Geo();
     for (let i = 0; i < 34; i++) { const q = R(0, 6.283), sp = R(.1, 1.1), a = V(Math.cos(q) * .25, 0, Math.sin(q) * .25), b = V(Math.cos(q) * sp, R(.6, 1.5), Math.sin(q) * sp); g.limb(a, b, .025, .008, 3);
       for (let k = 0; k < 5; k++) { const s = a.clone().lerp(b, R(.35, 1)); g.twig(s, s.clone().add(V(R(-.4, .4), R(.05, .5), R(-.4, .4))), .014); }
-      for (let k = 0; k < leafy; k++) { const s = a.clone().lerp(b, R(.1, 1)).add(V(R(-.2, .2), R(-.15, .15), R(-.2, .2))), r = R(.05, .15); g.tri(s.clone().add(V(R(-r, r), r, R(-r, r))), s.clone().add(V(-r, R(-r, 0), R(-r, r))), s.clone().add(V(r, R(-r, 0), R(-r, r))), R(.42, .8)); } }
+      for (let k = 0; k < leafy; k++) { const s = a.clone().lerp(b, R(.1, 1)).add(V(R(-.2, .2), R(-.15, .15), R(-.2, .2))), r = R(.03, .085); g.tri(s.clone().add(V(R(-r, r), r, R(-r, r))), s.clone().add(V(-r, R(-r, 0), R(-r, r))), s.clone().add(V(r, R(-r, 0), R(-r, r))), R(.42, .8)); } }
     return g.done();
   }
   const oak = () => ({ trunk: .085, crook: .09, fork: 4, dense: .6, open: .62, up: .1 }), beech = () => ({ trunk: .06, crook: .04, fork: 3, dense: .55, open: .42, up: .22 }), birch = () => ({ trunk: .04, crook: .05, fork: 3, dense: .5, open: .36, up: .3 });
-  const kinds = [leafless(oak()), leafless(beech()), leafless(beech()), leafless(birch()), spruce(), shrub(12), shrub(20)].map(geo => ({ geo, list: [], tree: true }));
+  const kinds = [leafless(oak()), leafless(beech()), leafless(beech()), leafless(birch()), spruce(), shrub(16), shrub(26)].map((geo, i) => ({ geo, list: [], tree: true, tint: [[.92, .93, .98], [1, 1, 1.02], [.96, .99, .98], [1.5, 1.5, 1.5], [.62, .86, .68], [.98, .84, .58], [.80, .80, .52]][i] }));
   const pick = () => { const u = Math.random(); return kinds[u < .36 ? 0 : u < .64 ? 1 : u < .84 ? 2 : u < .965 ? 3 : 4]; };
   for (let z = 0; z < P; z += 3.4) for (const s of [-1, 1]) for (let row = 0; row < 3; row++) {
-    const x = s * ((s > 0 ? 16.5 : 15) + row * 4.6 + R(-1.7, 1.7)), zz = z + R(-1.6, 1.6);
+    const x = s * ((s > 0 ? 18 : 15) + row * 4.6 + R(-1.7, 1.7)), zz = z + R(-1.6, 1.6);
     if (Math.random() < .86) pick().list.push([x, zz, s > 0 ? 11.5 + 4.5 * Math.sin(z / P * 25.13) + R(-2, 2.5) : 6.6 + 1.2 * Math.sin(z / P * 18.85 + 1) + R(-1.2, 1.4), [1, .55, .3][row]]);
-    kinds[Math.random() < .5 ? 5 : 6].list.push([x + R(-2, 2), z + R(-1.7, 1.7), R(2.4, s > 0 ? 5 : 4), [.6, .3, .16][row]]);
+    kinds[Math.random() < .5 ? 5 : 6].list.push([s > 0 ? Math.max(16.6, x + R(-3, 2)) : x + R(-2, 2), z + R(-1.7, 1.7), R(2.4, s > 0 ? 5 : 4), [.6, .3, .16][row]]);
   }
 
   // Поблизу стоять справжні 3D-моделі, далі ті самі дерева, зняті на картинку один раз під час запуску
   const wood = new T.Group(); scene.add(wood); const m4 = new T.Matrix4(), qt = new T.Quaternion(), UP = V(0, 1, 0), col = new T.Color(), FAR = 760; let NEAR = 105;
   function prepare(renderer) {
-    const live = ['bark', 'needles'].map(n => World.pbr(PBR.get(n), { vertexColors: true, side: T.DoubleSide, envMapIntensity: .25 }, 1.3)), flat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), sc = new T.Scene();
+    const live = ['bark', 'needles'].map(n => World.misty(World.pbr(PBR.get(n), { vertexColors: true, side: T.DoubleSide, envMapIntensity: .3 }, 1.6))), flats = ['bark', 'needles'].map(n => new T.MeshBasicMaterial({ vertexColors: true, map: PBR.get(n).map, side: T.DoubleSide })), sc = new T.Scene();
     for (const k of kinds) {
-      const w = k.geo.userData.w, cam = new T.OrthographicCamera(-w, w, 1, 0, -9, 9), rt = new T.WebGLRenderTarget(Math.min(512, 2 ** Math.round(Math.log2(1024 * w))), 512, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 4 }), me = new T.Mesh(k.geo, flat);
+      const w = k.geo.userData.w, cam = new T.OrthographicCamera(-w, w, 1, 0, -9, 9), rt = new T.WebGLRenderTarget(Math.min(512, 2 ** Math.round(Math.log2(1024 * w))), 512, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 4 }), me = new T.Mesh(k.geo, flats[k === kinds[4] ? 1 : 0]);
       sc.add(me); renderer.setClearColor(0x999999, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); sc.remove(me);
       const q = new T.PlaneGeometry(2 * w, 1).translate(0, .5, 0), n = k.list.length;
-      k.hi = new T.InstancedMesh(k.geo, live[k === kinds[4] ? 1 : 0], n); k.lo = new T.InstancedMesh(q, bent(new T.MeshBasicMaterial({ map: rt.texture, alphaTest: .25, side: T.DoubleSide })), n * 2);
+      k.hi = new T.InstancedMesh(k.geo, live[k === kinds[4] ? 1 : 0], n); k.lo = new T.InstancedMesh(q, World.misty(bent(new T.MeshBasicMaterial({ map: rt.texture, alphaTest: .25, side: T.DoubleSide }))), n * 2);
       for (const m of [k.hi, k.lo]) { m.frustumCulled = false; m.setColorAt(0, col); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); wood.add(m); }
-      k.list = k.list.map(([x, z, h, keep]) => { const y = height(x, -z) - .15, v = R(.07, .125); return { z, v, keep, hi: m4.compose(V(x, y, 0), qt.setFromAxisAngle(UP, R(0, 6.3)), V(h * R(.85, 1.15), h, h * R(.85, 1.15))).clone(), lo: m4.compose(V(x, y, 0), qt.identity(), V(h * (Math.random() < .5 ? -1 : 1), h, h)).clone() }; });
+      k.list = k.list.map(([x, z, h, keep]) => { const y = height(x, -z) - .15, v = R(.26, .46); return { z, v, keep, hi: m4.compose(V(x, y, 0), qt.setFromAxisAngle(UP, R(0, 6.3)), V(h * R(.85, 1.15), h, h * R(.85, 1.15))).clone(), lo: m4.compose(V(x, y, 0), qt.identity(), V(h * (Math.random() < .5 ? -1 : 1), h, h)).clone() }; });
     }
     renderer.setRenderTarget(null); renderer.setClearColor(0, 1); base = null;
   }
@@ -106,19 +112,22 @@ const Land = (() => {
       let a = 0, c = 0;
       for (const p of k.list) for (let d = ((p.z - b) % P + P) % P - (((p.z - b) % P + P) % P > P - 24 ? P : 0); d < FAR; d += P) {
         const near = d < NEAR * p.keep, m = near ? k.hi : k.lo, i = near ? a++ : c++, M = near ? p.hi : p.lo; if (i >= m.instanceMatrix.count) continue;
-        M.elements[14] = -d; m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(p.v, p.v, p.v * 1.14));
+        M.elements[14] = -d; m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(p.v * k.tint[0], p.v * k.tint[1], p.v * k.tint[2]));
       }
       k.hi.count = Math.min(a, k.hi.instanceMatrix.count); k.far = k.lo.count = Math.min(c, k.lo.instanceMatrix.count);
-      for (const p of k.list) { const d = ((p.z - b) % P + P) % P; if (d < NEAR * p.keep && c < k.lo.instanceMatrix.count) { p.lo.elements[14] = -d; k.lo.setMatrixAt(c, p.lo); k.lo.setColorAt(c++, col.setRGB(p.v, p.v, p.v * 1.14)); } } k.all = Math.min(c, k.lo.instanceMatrix.count);   // плоскі двійники ближніх дерев лише для дзеркала калюж
+      for (const p of k.list) { const d = ((p.z - b) % P + P) % P; if (d < NEAR * p.keep && c < k.lo.instanceMatrix.count) { p.lo.elements[14] = -d; k.lo.setMatrixAt(c, p.lo); k.lo.setColorAt(c++, col.setRGB(p.v * k.tint[0], p.v * k.tint[1], p.v * k.tint[2])); } } k.all = Math.min(c, k.lo.instanceMatrix.count);   // плоскі двійники ближніх дерев лише для дзеркала калюж
       for (const m of [k.hi, k.lo]) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
     }
   }
 
   // ---- Трава біля асфальту
+  let blades;
   {
-    const g = new Geo(); for (let i = 0; i < 9; i++) { const q = R(0, 6.3), a = V(Math.cos(q) * R(0, .16), 0, Math.sin(q) * R(0, .16)); g.twig(a, a.clone().add(V(R(-.18, .18), R(.5, 1), R(-.18, .18))), .035); }
-    const t = loop(40), geo = g.done(), n = 760, m = new T.InstancedMesh(geo, World.pbr(PBR.get('needles'), { vertexColors: true, side: T.DoubleSide }), n);
-    for (let i = 0; i < n; i += 2) { const x = Math.random() < .5 ? -7.2 - Math.pow(Math.random(), .7) * 6 : 9.4 + Math.pow(Math.random(), .7) * 6, z = -R(0, 40), h = R(.12, .42), c = R(.13, .24); for (let j = 0; j < 2; j++) { m4.compose(V(x, height(x, z) - .02, z + 4 - j * 40), qt.setFromAxisAngle(UP, R(0, 6)), V(h, h, h)); m.setMatrixAt(i + j, m4); m.setColorAt(i + j, col.setRGB(c, c * 1.04, c * .78)); } }
+    // Кущик: вигнуті стеблинки, темні біля землі й світлі на кінчиках
+    const g = new Geo(); for (let i = 0; i < 15; i++) { const q = R(0, 6.3), r = R(0, .2), a = V(Math.cos(q) * r, 0, Math.sin(q) * r), o = R(.1, .55), h = R(.5, 1), e = V(a.x + Math.cos(q) * o, h, a.z + Math.sin(q) * o), m = V(a.x + Math.cos(q) * o * .3, h * .6, a.z + Math.sin(q) * o * .3), s = V(-Math.sin(q), 0, Math.cos(q)).multiplyScalar(.022), c = R(.7, 1.1), [a0, a1, m0, m1] = [a.clone().add(s), a.clone().sub(s), m.clone().addScaledVector(s, .8), m.clone().addScaledVector(s, -.8)];
+      for (const [A, B, C, x, y] of [[a0, a1, m0, .3, .8], [m0, a1, m1, .3, .8], [m0, m1, e, .8, 1.25]]) { g.v(A, A.y > .05 ? .8 * c : x * c); g.v(B, B.y > .05 ? .8 * c : x * c); g.v(C, y * c); } }
+    const t = loop(40), geo = g.done(), n = 2600, nn = geo.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, nn.getX(i) * .25, 1, nn.getZ(i) * .25); const m = new T.InstancedMesh(geo, World.misty(World.pbr({}, { vertexColors: true, side: T.DoubleSide, roughness: .7, envMapIntensity: .3 })), n); blades = m;
+    for (let i = 0; i < n; i += 2) { const right = Math.random() < .5, d = Math.pow(Math.random(), 1.1) * 7, x = right ? 9.35 + d : -7.15 - d, z = -R(0, 40), h = R(.10, .30) * (1 + .9 * PBR.ss(.8, 3, d)), c = R(.32, .58), dry = Math.random(); for (let j = 0; j < 2; j++) { m4.compose(V(x, height(x, z) - .02, z + 4 - j * 40), qt.setFromAxisAngle(UP, R(0, 6)), V(h * 1.2, h, h * 1.2)); m.setMatrixAt(i + j, m4); m.setColorAt(i + j, col.setRGB(c * (.82 + .45 * dry), c * (.96 + .12 * dry), c * (.50 + .16 * dry))); } }
     m.frustumCulled = false; t.add(m); Wet.hide.push(m);
   }
 
@@ -145,5 +154,5 @@ const Land = (() => {
   const roll = s => .5 * Math.sin(s / 3.7) * Math.sin(s / 29 + 1) + .32 * Math.sin(s / 7.9 + 2) + .18 * Math.sin(s / 1.9);
   // У калюжах ближні дерева теж плоскі: так дешевше, а різниці не видно
   function mirror(on) { for (const k of kinds) { k.hi.visible = !on; k.lo.count = on ? k.all : k.far; } }
-  return { bumps, mirror, wood, detail: d => { NEAR = d; base = null; }, prepare, update, bump, roll, stats: () => kinds.map(k => [k.geo.attributes.position.count / 3, k.hi.count, k.lo.count]) };
+  return { bumps, mirror, wood, detail: d => { NEAR = d; base = null; blades.count = Math.round(2600 * Math.min(1, (d / 100) ** 1.5) / 2) * 2; }, prepare, update, bump, roll, stats: () => kinds.map(k => [k.geo.attributes.position.count / 3, k.hi.count, k.lo.count]) };
 })();

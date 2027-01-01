@@ -6,22 +6,51 @@ const Bike = (() => {
   const P = (x, y, d) => V((x - 461.5) / F * d, -(y - 266) / F * d, -d), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const R = (a, b) => a + Math.random() * (b - a), Y = V(0, 1, 0), UPF = V(0, .82, .57).normalize();
   scene.add(rig); rig.add(bars);
-  scene.add(new T.HemisphereLight(0xb4bacd, 0x030304, .60));
-  const key = new T.DirectionalLight(0xd2d7e8, .7); key.position.set(-.7, 1.5, -.75); scene.add(key);
-  const fill = new T.DirectionalLight(0x8d93a8, .05); fill.position.set(.8, .8, 1); scene.add(fill);
+  scene.add(new T.HemisphereLight(0xb9bfd2, 0x121318, .72));
+  const key = new T.DirectionalLight(0xdbe0f0, 1.0); key.position.set(-.55, 1.5, -.95); scene.add(key, key.target); key.target.position.set(0, -.15, -.55);
+  // М'які власні тіні: руки, дроти й дзеркала затінюють мотоцикл
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.normalBias = .004; key.shadow.bias = -.0006; Object.assign(key.shadow.camera, { left: -.85, right: .85, top: .75, bottom: -.75, near: .3, far: 3 });
+  const fill = new T.DirectionalLight(0xaab1c6, .30); fill.position.set(.9, .7, 1); scene.add(fill);
 
   // PBR-матеріали: карти кольору, рельєфу й шорсткості з pbr.js
   const mat = (tx, c, r, m = 0, n = 1, o = {}) => new T.MeshStandardMaterial({ ...(tx ? PBR.get(tx) : {}), color: c, roughness: r, metalness: m, envMapIntensity: .7, side: T.DoubleSide, normalScale: new T.Vector2(n, n), ...o });
   const M = {
     black: mat('plastic', 0x15161b, .72, 0, .8), carbon: mat('carbon', 0x2b2d35, .5, .35, .7, { envMapIntensity: 1 }), gloss: mat('lacquer', 0x15161b, .4, .2, .5), satin: mat('satin', 0x1d1e25, .62, .45, .8), alu: mat('brushed', 0x747884, .62, .82, .8), dark: mat(null, 0x050506, .9), steel: mat('steel', 0xa4a7b0, .5, .92, .6), rubber: mat('rubber', 0x101013, 1, 0, 1),
-    tank: mat('lacquer', 0xffffff, .62, .3, .5, { vertexColors: true, envMapIntensity: .8 }), glove: mat('leather', 0xffffff, .9, 0, .9, { vertexColors: true }), sleeve: mat('cloth', 0xffffff, 1, 0, .8, { vertexColors: true }),
-    wing: mat('plastic', 0x09080a, .9, 0, .5, { envMapIntensity: .4 }), clamp: mat('satin', 0x34353b, .85, .25, .6),
-    lever: mat('satin', 0x24252b, .6, .7, .6), pod: mat('satin', 0x7c7e88, .85, .1, .7, { envMapIntensity: .4 }),
-    deep: mat('plastic', 0x050507, .9, 0, .8, { envMapIntensity: .25 }),
+    tank: mat('lacquer', 0xffffff, .62, .3, .5, { vertexColors: true, envMapIntensity: .8 }), glove: mat('leather', 0xffffff, .78, 0, 1.3, { vertexColors: true }), sleeve: mat('leather', 0xffffff, .82, 0, .7, { vertexColors: true, envMapIntensity: .9 }),
+    wing: mat('plastic', 0x121318, .62, 0, .35, { envMapIntensity: .7 }), clamp: mat('satin', 0x4a4c54, .62, .55, .7, { envMapIntensity: 1 }),
+    lever: mat('satin', 0x24252b, .6, .7, .6), pod: mat('satin', 0x53555d, .85, .1, .7, { envMapIntensity: .4 }),
+    deep: mat('plastic', 0x0c0d11, .9, 0, .8, { envMapIntensity: .25 }),
     gold: mat('satin', 0x6e5426, .6, .7), red: mat('plastic', 0x3a0f0d, .7, 0, .5), grey: mat('plastic', 0x3a3c43, .8, 0, .6), amber: mat(null, 0x33200f, .5, 0, 1, {}), glass: mat(null, 0x59606e, .12, .85),
   };
   // Що і як відбиває світ навколо
-  for (const [n, o] of Object.entries({ tank: { coat: 1, rough: .16, bump: .05, f0: .20 }, wing: { coat: .9, rough: .22, bump: .05, f0: .07 }, black: { coat: .8, rough: .35, bump: .25, f0: .07 }, gloss: { coat: 1, rough: .5, f0: .06 }, satin: { coat: .7, rough: .6, bump: .4, f0: .06 }, clamp: { coat: 1, rough: .22, bump: .1, f0: .26 }, alu: { coat: 1, rough: .4, bump: .3, f0: .45 }, steel: { coat: 1, rough: .3, bump: .15, f0: .6 }, lever: { coat: .9, rough: .5, f0: .08 }, pod: { coat: .7, rough: .45, bump: .3, f0: .06 }, gold: { coat: 1, rough: .5, f0: .4 }, deep: { coat: .35, rough: .55, bump: .3 }, red: { coat: .6, rough: .5 } })) Reflect3.on(M[n], { ...o, group: n });
+  for (const [n, o] of Object.entries({ tank: { coat: 1, rough: .16, bump: .05, f0: .20 }, wing: { coat: 1, rough: .30, bump: .12, f0: .10 }, black: { coat: .8, rough: .35, bump: .25, f0: .07 }, gloss: { coat: 1, rough: .5, f0: .06 }, satin: { coat: .7, rough: .6, bump: .4, f0: .06 }, clamp: { coat: 1, rough: .22, bump: .1, f0: .26 }, alu: { coat: 1, rough: .4, bump: .3, f0: .45 }, steel: { coat: 1, rough: .3, bump: .15, f0: .6 }, lever: { coat: .9, rough: .5, f0: .08 }, pod: { coat: .7, rough: .45, bump: .3, f0: .06 }, gold: { coat: 1, rough: .5, f0: .4 }, deep: { coat: .35, rough: .55, bump: .3 }, red: { coat: .6, rough: .5 } })) Reflect3.on(M[n], { ...o, group: n });
+  // Життя поверхні: краплі дощу, дорожній наліт, потерті до світлого ребра. UV деталей у метрах, тож розмір справжній.
+  const WT = { value: 0 }, wets = [];
+  function lived(m, n, { wet = 1, edge = .5, dust = .5, lift = [.34, .35, .38], uvk = 1, skin = '' }) {
+    const f = m.onBeforeCompile, u = { lv: { value: new T.Vector4(wet, edge, dust, 0) }, lvC: { value: new T.Vector3(...lift) }, lvT: WT, cloud: PBR.cloud }; wets.push([u.lv.value, wet]); m.customProgramCacheKey = () => 'lived' + n;
+    m.onBeforeCompile = s => { f(s); Object.assign(s.uniforms, u);
+      s.vertexShader = 'varying vec2 vBu;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBu=uv*' + uvk.toFixed(5) + ';');
+      s.fragmentShader = `varying vec2 vBu; uniform vec4 lv; uniform vec3 lvC; uniform float lvT; float bdK=0.,hgt=0.,aoS=1.; vec2 bdO=vec2(0.);
+        float stitch(float d, float l){ return smoothstep(.0011,.0004,abs(d))*smoothstep(.12,.28,abs(fract(l/.0042)-.5)); } float groove(float d, float w){ return smoothstep(w,0.,abs(d)); }
+        float lh(vec2 p){ return fract(sin(dot(p,vec2(41.37,289.1)))*45758.54); }
+        uniform sampler2D cloud; float ln(vec2 p){ return texture2D(cloud,p/64.).r; }
+        // Крапля: місце, розмір і час життя свої в кожній клітинці
+        void drops(vec2 p, float n, float dens){ vec2 g=p*n, c=floor(g); float t=lvT*.11+lh(c+3.)*13., i=floor(t), f=t-i; if(lh(c+i*.37)>dens) return; vec2 o=fract(g)-.5-(vec2(lh(c+i+7.),lh(c+i+11.))-.5)*.44; float R=(.12+.20*pow(lh(c+i+17.),1.6))*smoothstep(0.,.04,f)*smoothstep(1.,.86,f); o*=1.+.18*vec2(sin(lh(c)*40.),cos(lh(c)*40.)); float l=length(o)/max(R,.001); if(l<1.){ bdO=o/R; bdK=smoothstep(1.,.80,l); } }
+        ` + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 pX=dFdx(-vViewPosition), pY=dFdy(-vViewPosition); vec2 uX=dFdx(vBu), uY=dFdy(vBu); float px=length(pX)+length(pY), cv=length(fwidth(geometryNormal))/(px+1e-5), sc=texture2D(cloud,vBu*1.5).g, film=texture2D(cloud,vBu*.22).g;
+          float up=dot(geometryNormal,normalize((viewMatrix*vec4(0.,1.,.25,0.)).xyz)), eg=smoothstep(55.,260.,cv)*smoothstep(.30,.72,sc)*lv.y;
+          diffuseColor.rgb=mix(diffuseColor.rgb,lvC,eg*.75); roughnessFactor=mix(roughnessFactor,.45,eg);
+          float du=smoothstep(.42,.80,film)*lv.z; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.15,.145),du*.16); roughnessFactor=min(1.,roughnessFactor+du*.22);
+          // дрібні подряпини в різні боки
+          if(lv.y>.45&&px<.004) for(int k=0;k<2;k++){ float a=k==0?.6:2.2; vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*vBu; float w=ln(vec2(q.x*26.,q.y*1900.)+float(k)*31.); if(w>.955) diffuseColor.rgb+=lvC*smoothstep(.955,.99,w)*smoothstep(.55,.8,ln(q*33.+9.))*.28*lv.y; }
+          ${skin} ${skin ? `{ vec3 R1=cross(pY,normal), R2=cross(normal,pX); float D=dot(pX,R1); normal=normalize(abs(D)*normal-sign(D)*(dFdx(hgt)*R1+dFdy(hgt)*R2)); diffuseColor.rgb*=aoS; }` : ''}
+          float d=lv.x*smoothstep(-.15,.45,up); if(d>.01&&px<.006){ drops(vBu,290.,d*.34); drops(vBu+3.3,125.,d*.36); drops(vBu+7.1,70.,d*.20); }
+          if(bdK>0.){ float det=uX.x*uY.y-uX.y*uY.x; vec3 S=normalize((pX*uY.y-pY*uX.y)*sign(det)), B=normalize((pY*uX.x-pX*uY.x)*sign(det)); vec3 nn=normalize(geometryNormal+(S*bdO.x+B*bdO.y)*dot(bdO,bdO)*1.5*bdK); normal=mix(normal,nn,bdK); geometryNormal=normal; roughnessFactor=mix(roughnessFactor,.07,bdK); diffuseColor.rgb*=1.-.22*bdK*smoothstep(.2,.95,length(bdO)); }
+        }`).replace('#include <output_fragment>', `if(bdK>0.){ vec3 U=normalize((viewMatrix*vec4(-.25,1.,-.35,0.)).xyz); float s=dot(normal,U); outgoingLight+=bdK*(vec3(.50,.52,.56)*pow(max(s,0.),22.)*1.1+vec3(.30,.315,.35)*smoothstep(.55,-.15,s)*smoothstep(1.05,.6,length(bdO))*.55); }
+        #include <output_fragment>`);
+    };
+  }
+  for (const [n, o] of Object.entries({ tank: { wet: 1, edge: .10, dust: .35 }, wing: { wet: .5, edge: .35, dust: .55 }, black: { wet: .4, edge: .5, dust: .8 }, satin: { wet: .7, edge: .7, dust: .6 }, clamp: { wet: .8, edge: .9, dust: .5, lift: [.58, .59, .62] }, alu: { wet: .5, edge: .8, dust: .4, lift: [.7, .7, .74] }, lever: { wet: .6, edge: .9, dust: .3, lift: [.5, .51, .55] }, pod: { wet: .6, edge: .5, dust: .8, lift: [.6, .6, .63] }, steel: { wet: .3, edge: .6, dust: .3 } })) lived(M[n], n, o);
   const mesh = (g, m, p = bars) => { const o = new T.Mesh(g, m); p.add(o); return o; };
 
   // ================= Будівники форм =================
@@ -228,6 +257,16 @@ const Bike = (() => {
   }
   const LEATHER = [.088, .09, .102], TIP = [.040, .040, .046], SEAM = [.03, .03, .035], mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
   const gloveL = M.glove.clone(), gloveR = M.glove.clone(), sleeveL = M.sleeve.clone(); gloveL.color.setScalar(2.1); gloveR.color.setScalar(1.1); sleeveL.color.setScalar(1.7); const soft = [M.glove, gloveL, gloveR, M.sleeve, sleeveL];
+  // Шкіра рукавичок: шви з нитками, тиснені панелі, перфорація, зморшки біля кісточок. p.x упоперек кисті, p.y уздовж, метри
+  const GL = `{ vec2 p=vBu; float w1=ln(vec2(p.x*60.,p.y*210.)+3.), w2=ln(vec2(p.x*140.,p.y*330.)+9.), kn=smoothstep(.035,.008,abs(p.y-.012))+.8*smoothstep(.022,.004,abs(p.y-.082))+.5*smoothstep(.02,.0,abs(p.y+.035)); float cr=pow(1.-abs(2.*w1-1.),5.)+.6*pow(1.-abs(2.*w2-1.),5.);
+      hgt-=cr*.00085*clamp(kn,.12,1.); aoS*=1.-.42*cr*clamp(kn,.1,1.);
+      float c=.020+.10*(p.y-.05)*(p.y-.05)*8., z=smoothstep(.020,.026,p.y)*smoothstep(.088,.082,p.y); for(int k=0;k<2;k++){ float d=abs(p.x-.003)-c*(k==0?1.:1.55); hgt-=groove(d,.0011)*.0009*z; aoS*=1.-.55*groove(d,.0012)*z; float st=max(stitch(d-.0021,p.y),stitch(d+.0021,p.y))*z; hgt+=st*.0005; diffuseColor.rgb+=vec3(.085,.085,.095)*st; }
+      vec2 q=p/.0036, o=fract(q)-.5; float in_=smoothstep(c-.004,c-.006,abs(p.x-.003))*smoothstep(.036,.039,p.y)*smoothstep(.078,.075,p.y); float ho=smoothstep(.24,.14,length(o))*in_; hgt-=ho*.0006; aoS*=1.-.65*ho; }`;
+  // Рукав куртки: два поздовжні шви, гармошка з ребер зовні, дрібні зморшки
+  const SL = `{ vec2 p=vBu; float w1=ln(vec2(p.x*38.,p.y*110.)+5.), w2=ln(vec2(p.x*95.,p.y*190.)+1.), cr=pow(1.-abs(2.*w1-1.),4.)*.8+.5*pow(1.-abs(2.*w2-1.),4.); hgt-=cr*.0011; aoS*=1.-.30*cr;
+      for(int k=0;k<2;k++){ float d=p.x-(k==0?.050:.112)-.004*sin(p.y*9.+float(k)*2.); hgt-=groove(d,.0016)*.0013; aoS*=1.-.5*groove(d,.0017); float st=max(stitch(d-.0032,p.y),stitch(d+.0032,p.y)); hgt+=st*.0006; diffuseColor.rgb+=vec3(.08,.08,.09)*st; }
+      float pn=smoothstep(.054,.058,p.x)*smoothstep(.108,.104,p.x)*smoothstep(.16,.17,p.y)*smoothstep(.40,.39,p.y), rb=.5+.5*cos(p.y/.0085*6.28318); hgt+=pn*pow(rb,.6)*.0024; aoS*=1.-pn*.6*pow(1.-rb,2.); }`;
+  for (const [m, n, skin, uvk] of [[gloveL, 'gl', GL, 1 / 75], [gloveR, 'gl', GL, 1 / 75], [M.sleeve, 'sl', SL, .0135], [sleeveL, 'sl', SL, .0135]]) { Reflect3.on(m, { group: 'hide', coat: .8, rough: .75, bump: .6, f0: .045 }); lived(m, n, { wet: .45, edge: 0, dust: .5, skin, uvk }); }
   const t0 = performance.now(), HAND = (() => {                                                   // спільна для обох рук: форма, нормалі, колір і прив'язка вершин до пальців
     const { pos, idx } = surface(handField, [-.112, -.042, -.124], [.178, .056, .140], .0028), n = pos.length / 3, nor = new Float32Array(n * 3), col = [], uv = [], who = new Int8Array(n).fill(-1), arc = new Float32Array(n), e = .0010;
     for (let v = 0; v < n; v++) {
@@ -238,7 +277,7 @@ const Bike = (() => {
       let c = LEATHER, s = 0;
       if (w >= 0) { s = KN[w][2] - z; if (s > -.012) { who[v] = w; arc[v] = s; c = mix3(LEATHER, TIP, ss(-.002, .016, s)); } }
       const seam = Math.max(bell(z - .0945, .0018), bell(z - .1115, .0018), bell(z - .1310, .0017)), ao = clamp(.55 + handField(x + gx * .007, y + gy * .007, z + gz * .007) / .007 * .45, .4, 1);
-      col.push(...mix3(c, SEAM, seam * .8).map(q => q * ao)); uv.push(x * 75, z * 75 + y * 40);
+      col.push(...mix3(c, SEAM, seam * .8).map(q => q * ao)); uv.push(x * 75, z * 75);
     }
     return { pos: new Float32Array(pos), idx, nor, col, uv, who, arc, n };
   })();
@@ -268,9 +307,9 @@ const Bike = (() => {
   // Рукав: тканина навколо вигнутої осі від манжети до ліктя, складки збираються на внутрішньому боці згину
   const BENT = [.118, .072, .072];                                           // де лікоть зігнутої руки відносно зап'ястя
   function sleeve(s) {
-    const NU = 32, NV = 90, LEN2 = .62, f = Array.from({ length: 24 }, () => ({ t: R(.03, 1), a: R(0, 6.283), tilt: R(-.10, .10), w: R(.012, .030), d: R(.0018, .0052), sp: R(.8, 1.9) }));
+    const NU = 32, NV = 90, LEN2 = .62, f = Array.from({ length: 34 }, () => ({ t: R(.03, 1), a: R(0, 6.283), tilt: R(-.16, .16), w: R(.010, .034), d: R(.0012, .0044), sp: R(.5, 1.25) }));
     const fold = (t, a) => { let h = 0; for (const k of f) { const da = Math.atan2(Math.sin(a - k.a), Math.cos(a - k.a)), x = (t - k.t - k.tilt * da) / k.w; h += k.d * Math.exp(-(da * da) / (k.sp * k.sp)) * (Math.exp(-x * x) - .7 * Math.exp(-((x - 1.6) ** 2))); } return h; };
-    const rad = [], arm = grid(NU, NV, (u, v) => { const a = u * 6.28318; rad.push(lerp(.0285, .0640, ss(.05, .75, v) ** .75) + fold(v, a) * ss(.09, .2, v)); return V(0, 0, 0); }, s < 0 ? sleeveL : M.sleeve, rig, (u, v) => { const h = fold(v, u * 6.28318) * ss(.09, .2, v), k = clamp(.88 + h * 95, .42, 1.15), seam = bell(Math.abs(u - .2), .004); return [.15, .152, .165].map(c => c * k * (1 - .5 * seam)); }, [20, 48]);
+    const rad = [], arm = grid(NU, NV, (u, v) => { const a = u * 6.28318; rad.push(lerp(.0285, .0640, ss(.05, .75, v) ** .75) + fold(v, a) * ss(.09, .2, v)); return V(0, 0, 0); }, s < 0 ? sleeveL : M.sleeve, rig, (u, v) => { const h = fold(v, u * 6.28318) * ss(.09, .2, v), k = clamp(.95 + h * 38, .68, 1.12), seam = bell(Math.abs(u - .2), .004); return [.15, .152, .165].map(c => c * k * (1 - .5 * seam)); }, [20, 48]);
     arm.frustumCulled = false; const pos = arm.geometry.attributes.position, nor = arm.geometry.attributes.normal; pos.setUsage(T.DynamicDrawUsage); nor.setUsage(T.DynamicDrawUsage); const lw = V(9, 9, 9), la = V(0, 0, 0), A = V(0, 0, 0), B = V(0, 0, 0), c = V(0, 0, 0), d = V(0, 0, 0), e = V(0, 0, 0), UP = V(0, 1, 0);
     const path = Array.from({ length: NV + 1 }, () => V(0, 0, 0)), E = V(0, 0, 0), T0 = V(0, 0, 0), T1 = V(0, 0, 0), q1 = V(0, 0, 0); let lb = 9; const ls = V(9, 9, 9);
     return (w, ax, elbow, b, sh) => {                                      // w: зап'ястя, ax: куди дивиться манжета, elbow: лікоть; b > 0 рука зігнута, b < 0 випрямлена; sh: плече
@@ -322,10 +361,10 @@ const Bike = (() => {
     // Кисть обертається навколо керма разом із ручкою газу
     const hand = new T.Group(), CX = .126; hand.scale.set(1.1, 1.14, 1.1); base.add(hand); const inHand = new T.Group(); inHand.position.x = x(CX / 1.1); hand.add(inHand);
     const curl = handMesh(s, inHand), D = Math.PI / 180, closed = [-20, -84, -150], reach = [-4, -13, -98], pulled = [-8, -56, -118], ang = [0, 0, 0];
-    const arm = sleeve(s), wristL = V(x(.008 + bendOut(.116)), .005, .116), axisL = V(x(.008 + bendOut(.216)), .005, .216), elbow = s < 0 ? V(-.84, -.13, -.30) : V(.66, -.30, -.28), w = V(0, 0, 0), dir = V(0, 0, 0), sh = V(0, 0, 0), tw = [0, 0, 1, 0];
+    const arm = sleeve(s), wristL = V(x(.008 + bendOut(.116)), .005, .116), axisL = V(x(.008 + bendOut(.216)), .005, .216), elbow = s < 0 ? V(-.84, -.12, -.40) : V(.70, -.28, -.28), w = V(0, 0, 0), dir = V(0, 0, 0), sh = V(0, 0, 0), tw = [0, 0, 1, 0];
     return function pose(twist, pull, ready, body, head) {                            // оберт ручки, натиск важеля 0..1, пальці на важелі 0..1
       const b = body * s, roll = twist - Math.max(0, b) * .52; hand.rotation.x = roll; grip.rotation.x = twist; lever.rotation.y = -s * pull * .2;
-      const wk = b * (b > 0 ? .28 : .55); curl.wrist(wk); swing(.008 + bendOut(.116), .116, wk, tw); wristL.set(x(tw[0]), .005, tw[1]); swing(.008 + bendOut(.216), .216, wk, tw); axisL.set(x(tw[0]), .005, tw[1]); sh.set(s * .20, -.27, .08).add(head); rig.worldToLocal(sh);
+      const wk = (s < 0 ? .55 : .22) * (1 - Math.min(1, Math.abs(b))) + b * (b > 0 ? .28 : .55); curl.wrist(wk); swing(.008 + bendOut(.116), .116, wk, tw); wristL.set(x(tw[0]), .005, tw[1]); swing(.008 + bendOut(.216), .216, wk, tw); axisL.set(x(tw[0]), .005, tw[1]); sh.set(s * .20, -.27, .08).add(head); rig.worldToLocal(sh);
       for (let i = 0; i < 4; i++) { const on = i < 2 ? ready : 0; for (let j = 0; j < 3; j++) ang[j] = lerp(closed[j] - (i === 3 ? 4 : 0), lerp(reach[j], pulled[j], pull) + (on ? -roll / D * .7 * on : 0), on) * D; curl(i, ang); }
       bars.updateMatrixWorld(true); w.copy(wristL); inHand.localToWorld(w); rig.worldToLocal(w); dir.copy(axisL); inHand.localToWorld(dir); rig.worldToLocal(dir); dir.sub(w).normalize(); arm(w, dir, elbow, b, sh);
     };
@@ -337,9 +376,29 @@ const Bike = (() => {
     for (const [m, l] of by) { if (l.length < 2) continue; const pos = [], nor = [], uv = [], k = new T.Matrix4(); for (const o of l) { const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).clone().applyMatrix4(k.multiplyMatrices(inv, o.matrixWorld)); for (const [a, n] of [[pos, 'position'], [nor, 'normal'], [uv, 'uv']]) { const b = g.attributes[n].array; for (let i = 0; i < b.length; i++) a.push(b[i]); } root.remove(o); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); mesh(g, m, root); }
   }
+  // ================= Дрібниці, за якими впізнають справжній мотоцикл =================
+  // onto: точка на вже готовій деталі під пікселем кадру і її нормаль
+  const ray = new T.Raycaster(), onto = (x, y, lift = 0) => { rig.updateMatrixWorld(true); ray.set(V(0, 0, 0), P(x, y, 1).normalize()); ray.near = .05; const h = ray.intersectObjects(rig.children, true).find(q => q.object !== glass && !q.object.material.transparent); if (!h) return null; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate(); return { p: h.point.clone().addScaledVector(n, lift), n }; };
+  const fast = (x, y, r, m = M.steel) => { const q = onto(x, y); if (q) bolt(q.p, r, rig, q.n, m); }, trail = (pts, r, m) => { const l = pts.map(p => onto(p[0], p[1], r * .25)).filter(Boolean).map(q => q.p); if (l.length > 2) sweep(l, () => [r, r], m, rig, l.length * 5, 7); };
+  const along2 = (a, n) => { const c = new T.CatmullRomCurve3(a.map(p => V(p[0], p[1], 0)), false, 'catmullrom', .3); return c.getPoints(n).map(p => [p.x, p.y]); };
+  const seams = [], screws = [];
+  for (const s of [-1, 1]) { const fx = x => s < 0 ? x : 978 - x, dy = s < 0 ? 0 : 20, k = s < 0 ? 1 : .97;
+    seams.push([along2([[fx(262), 205 + dy], [fx(252), 228 + dy], [fx(260), 262 + dy], [fx(300), 256 + dy], [fx(340), 254 + dy]], 22), .0011], [along2([[fx(345), 190 + dy], [fx(352), 220 + dy], [fx(372), 250 + dy], [fx(400), 286 + dy]], 20), .0011]);
+    screws.push([fx(262), 240 + dy, .0026], [fx(330), 184 + dy, .0026], [fx(384), 262 + dy, .0024], [fx(412), 296 + dy * .5, .0024]); }
+  const sp = seams.map(([a, r]) => [a.map(p => onto(p[0], p[1], r * .2)).filter(Boolean).map(q => q.p), r]), sc = screws.map(([x, y, r]) => [onto(x, y), r]);
+  for (const [l, r] of sp) if (l.length > 3) sweep(l, () => [r, r], M.dark, rig, l.length * 4, 7); for (const [q, r] of sc) if (q) bolt(q.p, r, rig, q.n, M.steel);
+  // Траверса: стяжні гвинти, табличка з номером, насічка від фрези навколо гайки
+  for (const x of [392, 410, 548, 566]) bolt(face(x, 327, .0105), .0034, bars); for (const x of [428, 532]) bolt(face(x, 348, .0105), .0026, bars, UPF, M.black);
+  // Стяжки на шлангах і затискачі проводки
+  for (const [x, y, d, r] of [[606, 300, .7, .0078], [630, 333, .63, .0078], [590, 305, .63, .0046], [618, 330, .58, .0046]]) { const t = mesh(new T.TorusGeometry(r, .0011, 6, 20), M.satin, rig); t.position.copy(P(x, y, d)); t.rotation.set(1.1, .7, 0); const h = rbox(.004, .004, .005, .001, M.satin, rig); h.position.copy(P(x, y, d)).add(V(.003, r, 0)); }
+  hose([P(396, 330, .70), P(372, 352, .64), P(352, 352, .60), P(330, 348, .60)], .0030, M.rubber); hose([P(402, 334, .70), P(380, 360, .64), P(356, 362, .60), P(326, 356, .59)], .0022, M.rubber);
+  // Бак: вузький шов по передньому краю й хромована петля кришки
+  sweep(Array.from({ length: 25 }, (_, i) => tankAt(.06 + i / 24 * .88, .028, -.0002)), () => [.0009, .0009], M.dark, rig, 90, 6);
+
   const L = side(-1), Rr = side(1); bake(rig, [dash, glass]); bake(bars, []); for (const g of bars.children) if (g.isGroup) bake(g, []);
   // Зерно матеріалу всюди одного розміру: перепроєктовуємо UV на всіх твердих деталях
   scene.traverse(o => { if (o.isMesh && o !== glass && o.material.isMeshStandardMaterial && o.material.normalMap && !soft.includes(o.material)) o.geometry = PBR.boxUV(o.geometry, 1); });
+  scene.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
   const pivot = P(478, 560, .6);
   function update(s, dt) {
     const roll = s.lean, c = Math.cos(roll), n = Math.sin(roll);         // нахил відносно точки біля сидіння
@@ -348,12 +407,12 @@ const Bike = (() => {
     bars.position.set(0, 0, 0); bars.rotation.set(0, 0, 0); const st = P(478, 340, .68), a = s.steer;
     bars.rotation.y = a; bars.position.set(st.x - (st.x * Math.cos(a) + st.z * Math.sin(a)), 0, st.z - (-st.x * Math.sin(a) + st.z * Math.cos(a)));
     L(0, s.clutch, s.clutchReady, s.body, s.head); Rr(s.throttle * .56 - .06, s.brake, s.brakeReady, s.body, s.head);
-    drawDash(s);
+    drawDash(s); WT.value = (WT.value + dt) % 3000;
   }
   function env(renderer) {                                               // м'які відблиски від хмарного неба
     const e = new T.Scene(), m = (c, y, h) => { const k = new T.Mesh(new T.SphereGeometry(10, 24, 12, 0, 6.3, y, h), new T.MeshBasicMaterial({ color: c, side: T.BackSide })); e.add(k); };
     m(0x9a9dab, 0, 1.1); m(0x6a6d7a, 1.1, .45); m(0x15161b, 1.55, 1.6);
     const p = new T.PMREMGenerator(renderer); scene.environment = p.fromScene(e, .04).texture; p.dispose();
   }
-  return { scene, update, env, F, GRADE, setPost, res };
+  return { scene, update, key, detail: l => wets.forEach(([v, w]) => v.x = l > 3 ? 0 : w), env, F, GRADE, setPost, res };
 })();

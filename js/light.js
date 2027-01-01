@@ -23,7 +23,7 @@ const Haze = (() => {
         vec3 sv=sun*rot; float shaft=0.; if(sv.z<-.05){ vec2 c=sv.xy/-sv.z/lens*.5+.5, st=(c-u)/20.; vec2 q=u+st*j;
           for(int i=0;i<20;i++){ vec2 g=clamp(q,.002,.998); shaft+=step(400.,zAt(g))*dot(texture2D(t,g).rgb,vec3(.33))*(1.-float(i)/24.); q+=st; }
           shaft*=.05; float open=step(400.,z); shaft*=exp(-length((c-u)*vec2(lens.x/lens.y,1.))*1.5)*mix(1.,.35,open)*sky; }
-        gl_FragColor=vec4(sqrt(clamp(sum+vec3(.92,.96,1.)*shaft*SHAFT,0.,1.)),1.); }` });
+        sum=sum*.62/(1.+dot(sum,vec3(.5,.6,.5))*1.7); gl_FragColor=vec4(sqrt(clamp(sum+vec3(.92,.96,1.)*shaft*SHAFT,0.,1.)),1.); }` });
   mat.defines.SHAFT = '.30';
   const ps = new T.Scene(), pc = new T.Camera(), quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; ps.add(quad);
   let rt; const vol = { value: null }, vpx = { value: new T.Vector2() };

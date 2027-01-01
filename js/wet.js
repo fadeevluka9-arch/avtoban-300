@@ -42,8 +42,8 @@ const Wet = (() => {
   // Глибина води під точкою (x, s): 0 сухо, 1 середина калюжі
   const depth = (x, s) => { const i = Math.floor((x - X0) / W * NX), j = Math.floor(((s % P + P) % P) / P * NZ); return i < 0 || i >= NX ? 0 : Math.max(0, field[j * NX + i] - .5) * 2; };
 
-  const U = { chip: { value: chip }, pool: { value: pool }, mir: { value: null }, res: { value: new T.Vector2(1, 1) }, uRd: { value: 0 }, uRain: { value: 0 }, uMir: { value: 1 } };
-  const GLSL = `uniform sampler2D chip,pool,mir; uniform vec2 res; uniform float uRd,uRain,uMir; varying vec3 vRd; float wet=0., damp=0.; vec3 wNor=vec3(0.,1.,0.);
+  const U = { chip: { value: chip }, pool: { value: pool }, mir: { value: null }, res: { value: new T.Vector2(1, 1) }, uRd: { value: 0 }, uRain: { value: 0 }, uBx: { value: 0 }, lamps: { value: null }, kind: { value: null }, uMir: { value: 1 } };
+  const GLSL = `uniform sampler2D chip,pool,mir; uniform vec2 res; uniform float uRd,uRain,uMir,uBx; uniform vec4 lamps[7],kind[7]; varying vec3 vRd; float wet=0., damp=0., g_=0.; vec3 wNor=vec3(0.,1.,0.);
     float wh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     // Кола від крапель: у кожній клітинці час від часу падає одна
     vec2 rings(vec2 p, float n){ vec2 g=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*n+float(k)*vec2(3.7,8.1), c=floor(q); float t=uRain*1.5+wh(c)*9., i=floor(t), f=t-i; vec2 o=fract(q)-.5-(vec2(wh(c+i),wh(c+i+5.))-.5)*.45; float d=length(o), a=(1.-f)*(1.-f)*smoothstep(.055,.0,abs(d-f*.46))*smoothstep(.5,.35,d); g+=o/(d+.01)*a*sin((d-f*.46)*70.); } return g; }`;
@@ -62,17 +62,22 @@ const Wet = (() => {
             vec4 A=texture2D(chip,rp/1.2), B=texture2D(chip,rp.yx/4.8+.37); float g=mix(A.g,B.g,.22); diffuseColor.rgb*=mix(mix(.30,2.35,g),mix(.86,1.12,A.r),paint);
             float m1=texture2D(chip,rp/vec2(19.,60.)).g, m2=texture2D(chip,rp/vec2(7.,24.)).r; diffuseColor.rgb*=.84+.30*m1+.10*m2;                              // великі світліші й темніші плями
           #endif
-          float pf=texture2D(pool,vec2((vRd.x+6.9)/16.,rp.y/480.)).r, h=A.r*(1.-tar), soft=.012+far*.0011;
-          wet=smoothstep(-soft,soft,pf-.5-h*.035+.012); damp=smoothstep(.36,.50,pf);
+          g_=g; float pf=texture2D(pool,vec2((vRd.x+6.9)/16.,rp.y/480.)).r, h=A.r*(1.-tar), soft=.030+far*.0011, gr=texture2D(chip,rp/vec2(2.6,3.4)).g-.4;
+          pf+=gr*.05;
+          wet=smoothstep(-soft,soft,pf-.5-h*.035+.012); damp=smoothstep(.16,.50,pf+gr*.16); damp*=damp*(3.-2.*damp);
           diffuseColor.rgb*=mix(1.,.60,damp); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.42,wet);
           vec2 sl=(A.ba-.5)*mix(2.2,.4,smoothstep(3.,40.,far))*(1.-tar*.8); wNor=normalize(vec3(-sl.x,1.,sl.y)); `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.97,.80,damp),.25,wet);')
         .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(mix(wNor,vec3(0.,1.,0.),wet),0.)).xyz);')
         .replace('#include <output_fragment>', `if(wet>.002&&uMir>.0){
-            vec2 wv=vec2(wh(floor(rp*3.)),0.)*0.; vec2 rip=rings(rp,2.2)*smoothstep(26.,5.,far); wv=rip*.020+vec2(sin(rp.y*3.1+rp.x*5.+uRain*2.),sin(rp.x*4.3-rp.y*2.+uRain*1.6))*.0016;
+            vec2 wv=vec2(wh(floor(rp*3.)),0.)*0.; vec2 rip=(rings(rp,2.2)+.7*rings(rp+5.3,4.1))*smoothstep(30.,5.,far); wv=rip*.034+vec2(sin(rp.y*3.1+rp.x*5.+uRain*2.),sin(rp.x*4.3-rp.y*2.+uRain*1.6))*.0016;
             vec3 V=normalize(vViewPosition); float c=max(0.,dot(V,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))), F=min(1.,.22+.85*pow(1.-c,2.3));
-            vec3 r=texture2D(mir,clamp(gl_FragCoord.xy/res+wv,.002,.998)).rgb; r+=length(rip)*.05; outgoingLight=mix(outgoingLight,r*vec3(1.12,1.14,1.17),wet*F*uMir); }
+            vec3 r=texture2D(mir,clamp(gl_FragCoord.xy/res+wv,.002,.998)).rgb; r*=1.+dot(rip,vec2(.55,-.8)); r=max(r,0.); outgoingLight=mix(outgoingLight,r*vec3(1.12,1.14,1.17),wet*F*uMir); }
 
+          // Світло ліхтарів тягнеться мокрою плівкою асфальту довгими м'якими смугами до нас
+          { float film=(.20+.55*damp)*(1.-wet)*(.35+.9*g_); if(film>.03) for(int i=2;i<7;i+=2){ if(kind[i].x<=0.) continue; vec3 L=lamps[i].xyz; float ez=cameraPosition.y/(cameraPosition.y+L.y), mz=L.z*ez, mx=mix(cameraPosition.x,L.x,ez); float back=(vRd.z-L.z)/max(1.,-L.z); if(kind[i].y>.5||back<0.) continue; float t=clamp(vRd.z/L.z,0.,1.), ax=mix(cameraPosition.x,L.x,t), w=.55+.02*far, dx=min(abs(vRd.x-ax-.62*t),abs(vRd.x-ax+.62*t)), dz=(vRd.z-mz)/(1.5+abs(mz)*.45); outgoingLight+=vec3(1.,.075,.04)*kind[i].x*film*exp(-dx*dx/(w*w*.35))*exp(-dz*dz)*.34; } }
+          // М'яка тінь під мотоциклом
+          { vec2 e=(vec2(vRd.x-uBx,vRd.z+.35))/vec2(.62,1.5); outgoingLight*=1.-.55*exp(-dot(e,e)*1.3); }
           #include <output_fragment>`);
     };
     return m;
@@ -82,7 +87,7 @@ const Wet = (() => {
   let rt, tick = 0; const hide = [], live = { level: 0 };
   function resize(w, h, l) { live.level = l; if (rt) rt.dispose(); const d = l > 2 ? 4 : 3; rt = new T.WebGLRenderTarget(Math.max(8, Math.round(w / d)), Math.max(8, Math.round(h / d))); U.mir.value = rt.texture; U.res.value.set(w, h); }
   function render(renderer, scene, cam, S, cars) {
-    U.uRd.value = S.s % P; U.uRain.value = S.t % 600;
+    U.uRd.value = S.s % P; U.uRain.value = S.t % 600; U.uBx.value = S.x; U.lamps.value = Reflect3.lamps; U.kind.value = Reflect3.kind;
     if (live.level > 2 && tick++ % 2) return;                             // на слабкому телефоні оновлюємо через кадр
     const was = hide.map(o => o.visible), sw = []; for (const o of hide) o.visible = false;
     for (const c of cars) { sw.push([c.body.geometry, c.wall.visible, c.fine.map(o => o.visible)]); c.body.geometry = c.t.fg; c.wall.visible = c.sh.visible = false; for (const o of c.fine) o.visible = false; }

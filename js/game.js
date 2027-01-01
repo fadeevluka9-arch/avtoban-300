@@ -129,11 +129,11 @@
 
   // ================= Рендер =================
   const canvas = $('view'), renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.autoClear = false; Bike.env(renderer); Land.prepare(renderer);
+  renderer.autoClear = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; Bike.env(renderer); Land.prepare(renderer);
   const cam = new T.PerspectiveCamera(74, 1, .3, 1800), bcam = new T.PerspectiveCamera(74, 1, .04, 5); cam.rotation.order = 'ZXY';
   // Камера гравця: висота й відстань у метрах, нахил у градусах, огляд як множник
   const VIEWS = { video: { h: 0, back: 0, tilt: 0, fov: 1 }, helmet: { h: .09, back: .05, tilt: 3, fov: .92 }, tuck: { h: -.05, back: -.06, tilt: 4, fov: .95 }, wide: { h: .06, back: .1, tilt: 0, fov: 1.2 } }, LIM = { h: [-.08, .16], back: [-.1, .14], tilt: [-10, 14], fov: [.75, 1.3] };
-  const view = { ...VIEWS.video, ...(store.view || {}) }; for (const k in LIM) view[k] = clamp(+view[k] || 0, ...LIM[k]);
+  const view = { ...VIEWS.video, ...((store.frame === 2 && store.view) || {}) }; for (const k in LIM) view[k] = clamp(+view[k] || 0, ...LIM[k]);
   let noMSAA = false, rt, W = 1, H = 1, pr = Math.min(devicePixelRatio || 1, touch ? 1.7 : 2), vtan = .75;
   const post = new T.ShaderMaterial({
     depthTest: false, depthWrite: false,
@@ -152,7 +152,7 @@
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float smax(float x,float y,float k){ float q=max(k-abs(x-y),0.)/k; return max(x,y)+q*q*k*.25; }
-      float port(vec2 p){ float X=abs(p.x); return smax(smax(p.y-.90+.12*X*X*X, -p.y-.90+.10*X*X+.09*exp(-p.x*p.x*9.),.34), X-.99+.05*p.y*p.y,.34); }
+      float port(vec2 p){ float X=abs(p.x); return smax(smax(p.y-.90+.12*X*X*X, -p.y-mix(.90,.99,smoothstep(1.3,1.8,a))+.10*X*X+.09*exp(-p.x*p.x*9.),.34), X-.99+.05*p.y*p.y,.34); }
       // Краплі на візорі: кожна з'являється, лежить і зникає, на швидкості вітер зриває її від центру до країв
       vec3 beads(vec2 p, float n, float s){ vec2 g=p*n+s*7.3, c=floor(g); float w=h(c+s), t=rt*(.22+.2*w)+w*17., i=floor(t), f=t-i; vec2 j=vec2(h(c+i*1.7+s),h(c+i*2.3+s+4.)); if(h(c+i*.7+s+9.)>wet*.62) return vec3(0.);
         vec2 dr=normalize(c+.5-s*7.3+.001)*go*f*f*.5, o=fract(g)-.5-(j-.5)*.5-dr; float R=(.07+.17*j.x*j.y)*smoothstep(0.,.03,f)*smoothstep(1.,.75,f), l=length(o*vec2(1.,.88)); return l<R?vec3(o/R,smoothstep(R,R*.72,l)):vec3(0.); }
@@ -188,11 +188,11 @@
     if (rt) { rt.depthTexture.dispose(); rt.dispose(); } rt = new T.WebGLRenderTarget(Math.round(W * pr), Math.round(H * pr), { samples: noMSAA ? 0 : samples }); rt.depthTexture = new T.DepthTexture(Math.round(W * pr), Math.round(H * pr), T.UnsignedIntType); post.uniforms.t.value = rt.texture; post.uniforms.dp.value = rt.depthTexture; if (out) out.dispose(); out = new T.WebGLRenderTarget(Math.round(W * pr), Math.round(H * pr), { samples: noMSAA ? 0 : samples }); lens.uniforms.s.value = out.texture; lens.uniforms.px.value.set(1 / W, 1 / H); lens.uniforms.a.value = W / H;
     Haze.resize(W * pr, H * pr, 4); Wet.resize(Math.round(W * pr), Math.round(H * pr), level);
     Particles.U.dp.value = rt.depthTexture; Particles.U.res.value.set(Math.round(W * pr), Math.round(H * pr)); Bike.res.value.set(Math.round(W * pr), Math.round(H * pr));
-    const a = W / H; vtan = (a < 1.27 ? .95 / a : Math.min(.75, 1.36 / a)) * view.fov; cam.aspect = bcam.aspect = a;
+    const a = W / H; vtan = (a < 1.27 ? .95 / a : .75) * view.fov; cam.aspect = bcam.aspect = a;
     bcam.fov = 2 * Math.atan(vtan * (a < 1.27 ? 1.24 : 1)) * 57.2958; bcam.updateProjectionMatrix();
   }
-  const PR = pr; let level = 0, samples = 4;
-  function quality(l) { level = l; pr = Math.max(.5, PR * [1, .84, .7, .56, .45][l]); samples = [4, 4, 2, 2, 0][l]; Land.detail([105, 80, 55, 42, 30][l]); Particles.amount([1, .85, .65, .45, .28][l] * (calm < 1 ? .4 : 1)); const taps = l > 2 ? 7 : l > 0 ? 10 : 14; if (post.defines.TAPS !== taps) { post.defines.TAPS = taps; behind.needsUpdate = true; } resize(); }
+  let shadeN = 0; const PR = pr; let level = 0, samples = 4;
+  function quality(l) { level = l; Bike.detail(l); pr = Math.max(.5, PR * [1, .84, .7, .56, .45][l]); samples = [4, 4, 2, 2, 0][l]; Land.detail([105, 80, 55, 42, 30][l]); Particles.amount([1, .85, .65, .45, .28][l] * (calm < 1 ? .4 : 1)); const taps = l > 2 ? 7 : l > 0 ? 10 : 14; if (post.defines.TAPS !== taps) { post.defines.TAPS = taps; behind.needsUpdate = true; } resize(); }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
 
   const gl = renderer.getContext(); let checked = false;
@@ -221,11 +221,12 @@
     { const e = cam.rotation, w = dt > .001 ? calm * Math.min(1, S.v / 40) / 45 / dt : 0; u.spin.value.set(clamp((e.x - was.x) * w, -.004, .004), clamp((e.y - was.y) * w, -.004, .004), clamp((e.z - was.z) * w, -.03, .03)); was.copy(e); }
     Reflect3.update(cam, S, Traffic.cars, under ? .45 : 0); Traffic.speed(S.v); Particles.update(S, Traffic.cars, under ? .45 : 0, 1.3 * 2 * Math.tan(cam.fov / 114.5916) / (H * pr), dt); S.splT -= dt; S.wet = Math.max(0, S.wet - dt * .16); if (Particles.kick) { S.wet = Math.min(1, S.wet + Particles.kick * .22); if (S.splT < 0) { S.splT = .16; Sound.splash(Particles.kick); } } u.n.value = tm % 7; u.dim.value = (under ? .45 : 0) + (cr ? clamp(cr * .5 - .1, 0, .6) : 0);
     Bike.update({ body, head: bcam.position, lean: bl, steer: S.steer * 1.3 + (n2 * road * .006 + gust * wind * .005), throttle: S.throttle, brake: S.brake, brakeReady: clamp(S.brake * 6, 0, 1), clutch: S.clutch, clutchReady: clamp(.0 + S.clutch * 3, 0, 1),
-      shx: clamp(n2 * road * .0011 + gust * wind * .0008 + hit * n2 * .002, -.003, .003), shy: clamp(n1 * road * .0014 + S.jolt * .05 + Math.sin(tm * 160) * S.rpm / RED * .0005 * calm, -.0035, .0035), dive: S.pitch * .22, rpm: S.rpm, kmh: S.v * 3.6, gear: S.gear, flash: S.rpm > 13100 && tm % .12 < .06 });
+      shx: clamp(n2 * road * .0011 + gust * wind * .0008 + hit * n2 * .002, -.003, .003), shy: clamp(n1 * road * .0014 + S.jolt * .05 + Math.sin(tm * 160) * S.rpm / RED * .0005 * calm, -.0035, .0035), dive: S.pitch * .22, rpm: S.rpm, kmh: S.v * 3.6, gear: S.gear, flash: S.rpm > 13100 && tm % .12 < .06 }, dt);
     Wet.render(renderer, World.scene, cam, S, Traffic.cars);
     renderer.setRenderTarget(rt); if (!checked) while (gl.getError()) ; renderer.clear(); renderer.render(World.scene, cam);
     if (!checked) { checked = true; renderer.setRenderTarget(null); if (gl.getError()) { noMSAA = true; resize(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(World.scene, cam); } }   // якщо відеочип не вміє згладжену глибину, малюємо без згладжування
     Haze.render(renderer, rt, cam, S, u.dim.value, tm);
+    shadeN = (shadeN + 1) % [1, 2, 3, 5, 8][level]; if (!shadeN) renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(out); renderer.clear(); renderer.render(Bike.scene, bcam); renderer.render(Particles.front, cam);
     visor += ((visorOn ? 1 : 0) - visor) * Math.min(1, dt * 9); const e = lens.uniforms; e.vis.value = Math.abs(visor - +visorOn) < .004 ? +visorOn : visor; e.red.value = S.eye * S.eye * (3 - 2 * S.eye); e.wet.value = .40 + .60 * S.wet; e.go.value = clamp(S.v / 50, 0, 1); rainT = (rainT + dt * (.35 + e.go.value * .8)) % 1000; e.rt.value = rainT; e.n.value = tm % 7; e.puls.value = Math.sin(tm * 7) * calm;
     renderer.setRenderTarget(null); fsq.material = lens; renderer.render(ps, pc);
@@ -285,7 +286,7 @@
   function toggleMute() { muted = !muted; store.muted = muted; save(); Sound.mute(muted); $('mute').textContent = muted ? 'Звук: вимк.' : 'Звук: увімк.'; }
   // Регулятор камери
   const camShow = () => { for (const k in LIM) { $('c-' + k).value = view[k]; } $('v-h').textContent = Math.round(view.h * 100) + ' см'; $('v-back').textContent = Math.round(view.back * 100) + ' см'; $('v-tilt').textContent = Math.round(view.tilt) + '°'; $('v-fov').textContent = Math.round(view.fov * 100) + ' %'; for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', Object.entries(VIEWS[b.dataset.view]).every(([k, v]) => Math.abs(v - view[k]) < .004)); };
-  const camSet = o => { Object.assign(view, o); store.view = { ...view }; save(); camShow(); resize(); };
+  const camSet = o => { Object.assign(view, o); store.view = { ...view }; store.frame = 2; save(); camShow(); resize(); };
   let camFrom = '';
   function camOpen() { camFrom = mode; if (mode === 'ride') { mode = 'pause'; release(); Sound.pause(true); } $('menu').hidden = true; $('cam').hidden = false; document.body.classList.add('tuning'); camShow(); }
   function camClose() { $('cam').hidden = true; document.body.classList.remove('tuning'); if (camFrom === 'ride') go(); else $('menu').hidden = false; }
