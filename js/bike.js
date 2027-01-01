@@ -361,7 +361,7 @@ const Bike = (() => {
     // Кисть обертається навколо керма разом із ручкою газу
     const hand = new T.Group(), CX = .126; hand.scale.set(1.1, 1.14, 1.1); base.add(hand); const inHand = new T.Group(); inHand.position.x = x(CX / 1.1); hand.add(inHand);
     const curl = handMesh(s, inHand), D = Math.PI / 180, closed = [-20, -84, -150], reach = [-4, -13, -98], pulled = [-8, -56, -118], ang = [0, 0, 0];
-    const arm = sleeve(s), wristL = V(x(.008 + bendOut(.116)), .005, .116), axisL = V(x(.008 + bendOut(.216)), .005, .216), elbow = s < 0 ? V(-.84, -.12, -.40) : V(.70, -.28, -.28), w = V(0, 0, 0), dir = V(0, 0, 0), sh = V(0, 0, 0), tw = [0, 0, 1, 0];
+    const arm = sleeve(s), wristL = V(x(.008 + bendOut(.116)), .005, .116), axisL = V(x(.008 + bendOut(.216)), .005, .216), elbow = s < 0 ? V(-.70, -.30, -.24) : V(.70, -.28, -.28), w = V(0, 0, 0), dir = V(0, 0, 0), sh = V(0, 0, 0), tw = [0, 0, 1, 0];
     return function pose(twist, pull, ready, body, head) {                            // оберт ручки, натиск важеля 0..1, пальці на важелі 0..1
       const b = body * s, roll = twist - Math.max(0, b) * .52; hand.rotation.x = roll; grip.rotation.x = twist; lever.rotation.y = -s * pull * .2;
       const wk = (s < 0 ? .55 : .22) * (1 - Math.min(1, Math.abs(b))) + b * (b > 0 ? .28 : .55); curl.wrist(wk); swing(.008 + bendOut(.116), .116, wk, tw); wristL.set(x(tw[0]), .005, tw[1]); swing(.008 + bendOut(.216), .216, wk, tw); axisL.set(x(tw[0]), .005, tw[1]); sh.set(s * .20, -.27, .08).add(head); rig.worldToLocal(sh);
