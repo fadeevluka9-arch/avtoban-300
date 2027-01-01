@@ -16,7 +16,7 @@
   const input = { steer: 0, gas: 0, brake: 0, clutch: 0 };
   let rainT = 0, S, mode = 'menu', auto = store.auto !== false, muted = !!store.muted;
   function fresh() {
-    S = { s: 0, x: 7.3, v: 0, vx: 0, gear: 1, rpm: IDLE, throttle: 0, brake: 0, clutch: 1, lean: 0, leanV: 0, leanT: 0, stepT: 0, steer: 0, steerV: 0, shiftT: 0, shiftDir: 0, cd: 0, cut: false, limT: 0, pitch: 0, pitchV: 0, t: 0, shake: 0, jolt: 0, joltV: 0, ph: 0, near: 0, combo: 0, comboT: 0, top: 0, acc: 0, crash: 0, crashV: 0, popT: 0, t100: 0, t200: 0, t300: 0, run: 0, scr: 0, eye: 0, body: 0, wet: 0, splT: 0 };
+    S = { s: 0, x: 7.3, v: 0, vx: 0, gear: 1, rpm: IDLE, throttle: 0, brake: 0, clutch: 1, lean: 0, leanV: 0, leanT: 0, stepT: 0, steer: 0, steerV: 0, shiftT: 0, shiftDir: 0, cd: 0, cut: false, limT: 0, pitch: 0, pitchV: 0, t: 0, shake: 0, jolt: 0, joltV: 0, ph: 0, near: 0, combo: 0, comboT: 0, top: 0, acc: 0, crash: 0, crashV: 0, popT: 0, t100: 0, t200: 0, t300: 0, run: 0, scr: 0, eye: 0, body: 0, bar: 0, barV: 0, wet: 0, splT: 0 };
     World.resetTo(); Traffic.reset(0); Particles.reset();
   }
   function shift(dir) {
@@ -81,6 +81,8 @@
     const goal = S.leanT * LEAN * sp + curveLean;
     S.leanV += ((goal - S.lean) * 120 - S.leanV * 11) * dt; S.lean += S.leanV * dt;
     S.steerV += ((-S.leanT * .035 + S.leanT * .2 * (1 - sp) - S.steer) * 210 - S.steerV * 13) * dt; S.steer += S.steerV * dt;
+    // Руки повертають кермо в бік повороту: на малій швидкості сильніше, на великій трохи; на прямій дрібно підрулюють
+    { const k = Math.min(1, S.v / 70), to = -S.leanT * (.21 - .085 * k) + (Math.sin(S.t * 1.7) * .6 + Math.sin(S.t * 4.3 + 1) * .4) * .011 * Math.min(1, S.v / 12); S.barV += ((to - S.bar) * 130 - S.barV * 17) * dt; S.bar += S.barV * dt; }
     S.body += (clamp((S.lean + S.leanT * .25) / LEAN, -1, 1) - S.body) * Math.min(1, dt * 5.5);          // тіло йде за мотоциклом із невеликим запізненням
     const vmax = Math.min(S.v * .4, 9.5), rel = (S.lean - curveLean) / LEAN;
     S.vx += (rel * vmax - S.vx) * Math.min(1, dt * 7);
@@ -226,7 +228,7 @@
     u.lens.value.set(t2 * cam.aspect, t2); u.go.value = S.v / 28 * (calm < 1 ? .3 : 1); u.fw.value.set(0, 0, -1).applyQuaternion(back.copy(cam.quaternion).invert());
     { const e = cam.rotation, w = dt > .001 ? calm * Math.min(1, S.v / 40) / 45 / dt : 0; u.spin.value.set(clamp((e.x - was.x) * w, -.004, .004), clamp((e.y - was.y) * w, -.004, .004), clamp((e.z - was.z) * w, -.03, .03)); was.copy(e); }
     Reflect3.update(cam, S, Traffic.cars, under ? .45 : 0); Traffic.speed(S.v); Particles.update(S, Traffic.cars, under ? .45 : 0, 1.3 * 2 * Math.tan(cam.fov / 114.5916) / (H * pr), dt); S.splT -= dt; S.wet = Math.max(0, S.wet - dt * .16); if (Particles.kick) { S.wet = Math.min(1, S.wet + Particles.kick * .22); if (S.splT < 0) { S.splT = .16; Sound.splash(Particles.kick); } } u.n.value = tm % 7; u.dim.value = (under ? .45 : 0) + (cr ? clamp(cr * .5 - .1, 0, .6) : 0);
-    Bike.update({ body, head: bcam.position, lean: bl, steer: S.steer * 1.3 + (n2 * road * .006 + gust * wind * .005), throttle: S.throttle, brake: S.brake, brakeReady: clamp(S.brake * 6, 0, 1), clutch: S.clutch, clutchReady: clamp(.0 + S.clutch * 3, 0, 1),
+    Bike.update({ body, head: bcam.position, lean: bl, steer: S.bar + S.steer * .35 + (n2 * road * .006 + gust * wind * .005), throttle: S.throttle, brake: S.brake, brakeReady: clamp(S.brake * 6, 0, 1), clutch: S.clutch, clutchReady: clamp(.0 + S.clutch * 3, 0, 1),
       shx: clamp(n2 * road * .0011 + gust * wind * .0008 + hit * n2 * .002, -.003, .003), shy: clamp(n1 * road * .0014 + S.jolt * .05 + Math.sin(tm * 160) * S.rpm / RED * .0005 * calm, -.0035, .0035), dive: S.pitch * .22, rpm: S.rpm, kmh: S.v * 3.6, gear: S.gear, flash: S.rpm > 13100 && tm % .12 < .06 }, dt);
     Wet.render(renderer, World.scene, cam, S, Traffic.cars);
     renderer.setRenderTarget(rt); if (!checked) while (gl.getError()) ; renderer.clear(); renderer.render(World.scene, cam);
