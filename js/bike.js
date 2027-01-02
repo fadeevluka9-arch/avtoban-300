@@ -128,14 +128,14 @@ const Bike = (() => {
       vec3 graded(vec2 u){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+n*5.588,vec2(.06711056,.00583715)))); vec4 o=texture2D(t,u); float z=zAt(u); vec2 m=way(u,z,o.a);
         vec2 dir=u-c; float near=z, nk=o.a;
         for(int i=0;i<8;i++){ float f=(float(i)-3.5+(j-.5)*.12)*.026*min(1.,go); vec2 q=clamp(u+dir*f,.001,.999); float y=zAt(q); if(y<near*.8){ near=y; nk=texture2D(t,q).a; } }
-        vec2 w=way(u,near,nk); if(dot(w,w)>dot(m,m)) m=w; float L=length(m); m*=min(1.,.2/max(L,1e-5)); L=min(L,.2);
-        vec3 k=o.rgb*.6; float W=.6;
+        vec2 w=way(u,near,nk); if(dot(w,w)>dot(m,m)) m=w; float L=length(m); m*=min(1.,.085/max(L,1e-5)); L=min(L,.085);
+        vec3 k=o.rgb*.35; float W=.35;
         if(L>.0008) for(int i=0;i<TAPS;i++){ float f=(float(i)+j)/float(TAPS)-.35; vec2 q=clamp(u+m*f,.001,.999); vec4 s=texture2D(t,q); float y=zAt(q);
           float g=max(smoothstep(z*.96,z*1.04,y), smoothstep(abs(f)*L*.7,abs(f)*L*1.1+.0004,length(way(q,y,s.a)))); g=g*.98+.02; k+=s.rgb*g; W+=g; }
         k/=W;
         float l=dot(k,vec3(.3,.59,.11)); k=mix(vec3(l),k,.84); k=pow(k,vec3(1.6))*vec3(1.55,1.57,1.58); k=mix(k,1.-exp(-k*1.9),smoothstep(.6,1.1,k));                    // контраст як у відео: світле небо, майже чорний ліс
         vec2 v=u-.5; k*=1.-dot(v,v)*.95; vec3 b=vec3(0.); for(int i=0;i<4;i++){ float q=(float(i)+j)*1.5708; vec3 e=texture2D(vol,u+vec2(cos(q),sin(q))*vpx*1.1).rgb; b+=e*e; } k+=b*.25*(1.-k*.7);   // об'ємне світло
-         k+=(h(gl_FragCoord.yx+7.)-.5)*.03; return k*(1.-dim); }`;
+         k+=(h(gl_FragCoord.yx+7.)-.5)*.014; return k*(1.-dim); }`;
   let glass; const res = { value: new T.Vector2(1, 1) };
   function setPost(u) {
     glass.renderOrder = 6; glass.material = new T.ShaderMaterial({ side: T.DoubleSide, depthWrite: false, defines: { TAPS: 5 }, uniforms: { ...u, ...Reflect3.U, res }, vertexShader: 'varying vec3 N,p; varying vec2 q; void main(){q=uv; N=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); p=m.xyz; gl_Position=projectionMatrix*m;}',

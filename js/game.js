@@ -161,9 +161,9 @@
       void main(){ vec2 p=u*2.-1.; float r=length(p*vec2(.86,.92)), edge=smoothstep(.55,1.3,r);
         float low=mix(1.02,-1.15,vis)+.10*p.x*p.x, on=smoothstep(low-.004,low+.012,p.y); vec2 U=.5+.5*p*(1.-.07+.07*(p.x*p.x*a*a+p.y*p.y)/(a*a+1.)); vec3 B=vec3(0.); if(on>.5){ vec2 g=p*vec2(a,1.); B=beads(g,5.,1.); vec3 C=beads(g,11.,2.); if(C.z>B.z) B=C; U-=B.xy*B.z*vec2(.035,.06); }
         #define u U
-        vec2 o=px*(1.12+edge*(1.1+red*3.)+B.z*1.5), ca=(u-.5)*(.0012+.0034*edge); vec3 k=texture2D(s,u).rgb*.28+(texture2D(s,u+o*vec2(1,.6)).rgb+texture2D(s,u+o*vec2(-.6,1)).rgb+texture2D(s,u-o*vec2(1,.6)).rgb+texture2D(s,u-o*vec2(-.6,1)).rgb)*.18;
+        vec2 o=px*(.50+edge*(.7+red*3.)+B.z*1.5), ca=(u-.5)*(.0012+.0034*edge); vec3 k=texture2D(s,u).rgb*.28+(texture2D(s,u+o*vec2(1,.6)).rgb+texture2D(s,u+o*vec2(-.6,1)).rgb+texture2D(s,u-o*vec2(1,.6)).rgb+texture2D(s,u-o*vec2(-.6,1)).rgb)*.18;
         // Матриця екшн-камери: колір грубіший за яскравість, контури підкручені різкістю, на краях лінза розводить кольори
-        { vec2 w=px*3.2; vec3 c1=texture2D(s,u+w*vec2(1,.3)).rgb,c2=texture2D(s,u+w*vec2(-.3,1)).rgb,c3=texture2D(s,u-w*vec2(1,.3)).rgb,c4=texture2D(s,u-w*vec2(-.3,1)).rgb, m=(c1+c2+c3+c4)*.25; const vec3 Y=vec3(.3,.59,.11);
+        { vec2 w=px*2.2; vec3 c1=texture2D(s,u+w*vec2(1,.3)).rgb,c2=texture2D(s,u+w*vec2(-.3,1)).rgb,c3=texture2D(s,u-w*vec2(1,.3)).rgb,c4=texture2D(s,u-w*vec2(-.3,1)).rgb, m=(c1+c2+c3+c4)*.25; const vec3 Y=vec3(.3,.59,.11);
           float l=dot(k,Y), lm=dot(m,Y); k=vec3(max(0.,l+clamp(l-lm,-.10,.10)*.26))+mix(k-l,m-lm,.75); k.r+=(texture2D(s,u-ca).r-texture2D(s,u+ca).r)*.5; k.b+=(texture2D(s,u+ca).b-texture2D(s,u-ca).b)*.5; k=max(k,0.); }
         // Візор: димчастий, темніший у кутах; край їде вгору, коли його піднімають
         #undef u
@@ -188,19 +188,28 @@
         k*=1.-.30*smoothstep(-.18,.02,d); k=mix(k,hel,in_);
         #endif
         { // Шум матриці: м'які зерна, більші за піксель, сильніші в темному
-          float l=dot(k,vec3(.3,.59,.11)), am=mix(.034,.015,smoothstep(.02,.45,l)); vec2 q=gl_FragCoord.xy*.62+floor(n*24.)*vec2(37.3,91.7); q=mod(q,811.); float g1=vn(q)-.5, c1=vn(q*.37+50.)-.5, c2=vn(q*.37+190.)-.5; k+=g1*am+vec3(c1,-.35*(c1+c2),c2)*am*.55; } k+=(h(gl_FragCoord.xy+n*61.)-.5)*.010; gl_FragColor=vec4(k,1.); }` });
+          float l=dot(k,vec3(.3,.59,.11)), am=mix(.020,.009,smoothstep(.02,.45,l)); vec2 q=gl_FragCoord.xy*.62+floor(n*24.)*vec2(37.3,91.7); q=mod(q,811.); float g1=vn(q)-.5, c1=vn(q*.37+50.)-.5, c2=vn(q*.37+190.)-.5; k+=g1*am+vec3(c1,-.35*(c1+c2),c2)*am*.55; } k+=(h(gl_FragCoord.xy+n*61.)-.5)*.010; gl_FragColor=vec4(k,1.); }` });
   const BARREL = .07, ps = new T.Scene(), pc = new T.Camera(); const fsq = new T.Mesh(new T.PlaneGeometry(2, 2), post); fsq.frustumCulled = false; ps.add(fsq); let out;
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect(); W = Math.max(2, r.width); H = Math.max(2, r.height);
-    renderer.setPixelRatio(PR * (level > 2 ? .8 : 1)); renderer.setSize(W, H, false);
+    renderer.setPixelRatio(PR * (level > 3 ? .85 : 1)); renderer.setSize(W, H, false);
     if (rt) { rt.depthTexture.dispose(); rt.dispose(); } rt = new T.WebGLRenderTarget(Math.round(W * pr), Math.round(H * pr), { samples: noMSAA ? 0 : samples }); rt.depthTexture = new T.DepthTexture(Math.round(W * pr), Math.round(H * pr), T.UnsignedIntType); post.uniforms.t.value = rt.texture; post.uniforms.dp.value = rt.depthTexture; if (out) out.dispose(); out = new T.WebGLRenderTarget(Math.round(W * pr), Math.round(H * pr), { samples: noMSAA ? 0 : samples }); lens.uniforms.s.value = out.texture; lens.uniforms.px.value.set(1 / W, 1 / H).multiplyScalar(Math.max(.8, 1 / pr)); lens.uniforms.a.value = W / H;
     Haze.resize(W * pr, H * pr, 4); Wet.resize(Math.round(W * pr), Math.round(H * pr), level);
     Particles.U.dp.value = rt.depthTexture; Particles.U.res.value.set(Math.round(W * pr), Math.round(H * pr)); Bike.res.value.set(Math.round(W * pr), Math.round(H * pr));
     const a = W / H; vtan = (a < 1.27 ? .95 / a : .75) * view.fov / (1 - BARREL); cam.aspect = bcam.aspect = a;
     bcam.fov = 2 * Math.atan(vtan * (a < 1.27 ? 1.24 : 1)) * 57.2958; bcam.updateProjectionMatrix();
   }
-  let shadeN = 0; const PR = pr, SOFT = .74; pr *= SOFT; let level = 0, samples = 4;
-  function quality(l) { level = l; Bike.detail(l); pr = Math.max(.5, PR * SOFT * [1, .86, .74, .62, .52][l]); samples = [4, 4, 2, 2, 0][l]; Land.detail([105, 80, 55, 42, 30][l]); Particles.amount([1, .85, .65, .45, .28][l] * (calm < 1 ? .4 : 1)); const taps = l > 2 ? 7 : l > 0 ? 10 : 14; if (post.defines.TAPS !== taps) { post.defines.TAPS = taps; behind.needsUpdate = true; } resize(); }
+  let shadeN = 0; const PR = pr, SOFT = .94; pr *= SOFT; let level = 0, samples = 4;
+  function quality(l) { level = l; Bike.detail(l); pr = Math.max(.5, PR * SOFT * [1, .88, .78, .68, .58][l]); samples = [4, 4, 2, 2, 0][l]; Land.detail([105, 80, 55, 42, 30][l]); Particles.amount([1, .85, .65, .45, .28][l] * (calm < 1 ? .4 : 1)); const taps = l > 2 ? 8 : l > 0 ? 11 : 14; if (post.defines.TAPS !== taps) { post.defines.TAPS = taps; behind.needsUpdate = true; } resize(); }
+  // Якість сама підлаштовується під телефон: падає, коли кадр важкий, і повертається, коли є запас. Перші секунди не рахуємо
+  const Q = { skip: 90, n: 0, sum: 0, good: 0, from: -1, was: 0, ban: 0, capped: false };
+  function tune(dt) {
+    if (Q.skip > 0) { Q.skip--; return; } Q.sum += dt; if (++Q.n < 45) return; const avg = Q.sum / Q.n; Q.n = Q.sum = 0;
+    if (Q.from >= 0 && avg > Q.was * .94) { const l = Q.from; Q.from = -1; Q.capped = true; quality(l); Q.skip = 25; return; }   // легше не стало: частоту обмежує сам телефон, тож якість повертаємо
+    Q.from = -1; if (Q.capped && avg > Q.was * 1.25) Q.capped = false;
+    if (avg > .0235 && level < 4 && !Q.capped) { Q.ban = Math.max(Q.ban, level + 1); Q.from = level; Q.was = avg; Q.good = 0; quality(avg > .045 ? Math.min(4, level + 2) : level + 1); Q.skip = 25; }
+    else if (avg < .0178 && level > Q.ban) { if (++Q.good > 4) { Q.good = 0; quality(level - 1); Q.skip = 25; } } else Q.good = 0;
+  }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
 
   const gl = renderer.getContext(); let checked = false;
@@ -224,9 +233,9 @@
     World.beam.position.x = S.x + S.lean * 6;
     const u = post.uniforms, vp = new T.Vector3(0, -Math.tan(0), -1).applyEuler(new T.Euler(-pitch, 0, 0)), t2 = Math.tan(cam.fov / 114.5916), y0 = (vp.y / -vp.z) / t2;
     u.c.value.set(.5 + y0 * Math.sin(roll) * .5 / cam.aspect, .5 + y0 * Math.cos(roll) * .5); 
-    // Затвор камери 1/28 с: за цей час на 300 км/год дорога пролітає 3 метри
-    u.lens.value.set(t2 * cam.aspect, t2); u.go.value = S.v / 28 * (calm < 1 ? .3 : 1); u.fw.value.set(0, 0, -1).applyQuaternion(back.copy(cam.quaternion).invert());
-    { const e = cam.rotation, w = dt > .001 ? calm * Math.min(1, S.v / 40) / 45 / dt : 0; u.spin.value.set(clamp((e.x - was.x) * w, -.004, .004), clamp((e.y - was.y) * w, -.004, .004), clamp((e.z - was.z) * w, -.03, .03)); was.copy(e); }
+    // Затвор камери 1/70 с: на 300 км/год дорога пролітає трохи більше метра, змазується лише легко
+    u.lens.value.set(t2 * cam.aspect, t2); u.go.value = S.v / 70 * (calm < 1 ? .3 : 1); u.fw.value.set(0, 0, -1).applyQuaternion(back.copy(cam.quaternion).invert());
+    { const e = cam.rotation, w = dt > .001 ? calm * Math.min(1, S.v / 40) / 45 / dt : 0; u.spin.value.set(clamp((e.x - was.x) * w, -.004, .004), clamp((e.y - was.y) * w, -.004, .004), clamp((e.z - was.z) * w, -.014, .014)); was.copy(e); }
     Reflect3.update(cam, S, Traffic.cars, under ? .45 : 0); Traffic.speed(S.v); Particles.update(S, Traffic.cars, under ? .45 : 0, 1.3 * 2 * Math.tan(cam.fov / 114.5916) / (H * pr), dt); S.splT -= dt; S.wet = Math.max(0, S.wet - dt * .16); if (Particles.kick) { S.wet = Math.min(1, S.wet + Particles.kick * .22); if (S.splT < 0) { S.splT = .16; Sound.splash(Particles.kick); } } u.n.value = tm % 7; u.dim.value = (under ? .45 : 0) + (cr ? clamp(cr * .5 - .1, 0, .6) : 0);
     Bike.update({ body, head: bcam.position, lean: bl, steer: S.bar + S.steer * .35 + (n2 * road * .006 + gust * wind * .005), throttle: S.throttle, brake: S.brake, brakeReady: clamp(S.brake * 6, 0, 1), clutch: S.clutch, clutchReady: clamp(.0 + S.clutch * 3, 0, 1),
       shx: clamp(n2 * road * .0011 + gust * wind * .0008 + hit * n2 * .002, -.003, .003), shy: clamp(n1 * road * .0014 + S.jolt * .05 + Math.sin(tm * 160) * S.rpm / RED * .0005 * calm, -.0035, .0035), dive: S.pitch * .22, rpm: S.rpm, kmh: S.v * 3.6, gear: S.gear, flash: S.rpm > 13100 && tm % .12 < .06 }, dt);
@@ -321,7 +330,7 @@
     render(dt);
     if ((hud += dt) > .06) { hud = 0; $('kmh').textContent = Math.round(S.v * 3.6); $('gear').textContent = S.gear; $('rpm').style.transform = `scaleX(${S.rpm / RED})`; $('rpm').className = S.rpm > 13000 ? 'hot' : ''; $('dist').textContent = km(S.s) + ' км'; $('nears').textContent = S.near ? 'впритул: ' + S.near : ''; }
     // Плавність важливіша за чіткість: якщо кадри повільні, сходинка вниз (роздільність, дзеркала, далекі дерева, згладжування)
-    if (mode === 'ride' && real < .5) { slow += real; if (++frames >= 40) { const avg = slow / frames; if (avg > .023 && level < 4) quality(avg > .045 ? Math.min(4, level + 2) : level + 1); frames = slow = 0; } }
+    if (mode === 'ride' && real < .5) tune(real);
   }
   requestAnimationFrame(t => { last = t; tick(t); });
   $('load').hidden = true; $('go').disabled = false;
